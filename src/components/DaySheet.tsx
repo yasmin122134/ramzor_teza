@@ -31,7 +31,8 @@ import { LIGHT_TONE, TrafficBadge } from './TrafficLight.tsx'
 import { WorkMixEditor } from './WorkMixEditor.tsx'
 
 export function DaySheet({ date, onClose }: { date: string; onClose: () => void }) {
-  const { entries, saveEntry, deleteEntry } = useThesis()
+  const { entries, saveEntry, deleteEntry, watching } = useThesis()
+  const readOnly = Boolean(watching)
   const existing = date in entries ? entries[date] : undefined
   const [draft, setDraft] = useState<DraftEntry>(() => draftFromEntry(existing))
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -54,6 +55,7 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (readOnly) return
     const saved: DailyEntry = {
       date,
       isThesisDay: draft.isThesisDay,
@@ -84,6 +86,12 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
     <Sheet title={FULL_DAYS[parsed.getDay()] ?? 'יום'} subtitle={subtitle} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto px-4 pt-2 pb-6">
+          {readOnly ? (
+            <p className="rounded-2xl bg-teal-50 px-3 py-3 text-sm leading-6 text-teal-950">
+              לקריאה בלבד. אי אפשר לשנות את היומן הזה.
+            </p>
+          ) : null}
+          <fieldset inert={readOnly} className="min-w-0 space-y-6 border-0 p-0">
           <button
             type="button"
             data-autofocus
@@ -357,8 +365,9 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
               className="w-full resize-none rounded-xl border border-stone-200 px-3 py-2 text-base leading-6 text-ink outline-none"
             />
           </label>
+          </fieldset>
 
-          {existing ? (
+          {existing && !readOnly ? (
             confirmDelete ? (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3">
                 <p className="text-sm font-medium text-rose-950">למחוק את הרשומה של היום?</p>
@@ -416,12 +425,14 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
               )}
             </div>
             {draft.isThesisDay && total !== null ? <TrafficBadge light={previewLight} /> : null}
-            <button
-              type="submit"
-              className="h-12 shrink-0 rounded-xl bg-teal-800 px-5 text-base font-semibold text-white"
-            >
-              שמירה
-            </button>
+            {readOnly ? null : (
+              <button
+                type="submit"
+                className="h-12 shrink-0 rounded-xl bg-teal-800 px-5 text-base font-semibold text-white"
+              >
+                שמירה
+              </button>
+            )}
           </div>
         </footer>
       </form>

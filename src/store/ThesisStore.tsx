@@ -16,19 +16,42 @@ import {
   upsertRemoteWeek,
 } from '../lib/cloud.ts'
 import type { CloudUser } from '../lib/cloud.ts'
+import {
+  commanderError,
+  deleteWeekComment,
+  ensureProfile,
+  insertWeekComment,
+  listCommanderLinks,
+  listWeekComments,
+  requestCommanderAccess,
+  respondToCommander,
+} from '../lib/commanders.ts'
+import type { CommanderLink, CommanderRequestResult, WeekComment } from '../lib/commanders.ts'
 import { DEFAULT_TARGET_HOURS } from '../lib/mix.ts'
 import { emptyWeek, loadState, rememberAccount, saveState } from '../lib/storage.ts'
 import type { DailyEntry, PersistedState, WeekRecord } from '../types.ts'
 
 export type CloudMode = 'off' | 'checking' | 'signed-out' | 'syncing' | 'synced' | 'error'
 
+export interface WatchedJournal {
+  ownerId: string
+  email: string
+}
+
 interface ThesisStoreValue {
   entries: Record<string, DailyEntry>
   weeks: Record<string, WeekRecord>
+  ownEntries: Record<string, DailyEntry>
+  ownWeeks: Record<string, WeekRecord>
   sampleCount: number
   cloudMode: CloudMode
   cloudEmail: string | null
+  cloudUserId: string | null
   cloudNotice: string | null
+  watching: WatchedJournal | null
+  commanderLinks: CommanderLink[]
+  weekComments: WeekComment[]
+  commanderNotice: string | null
   saveEntry: (entry: DailyEntry) => void
   deleteEntry: (date: string) => void
   updateWeek: (weekId: string, patch: Partial<Omit<WeekRecord, 'weekId'>>) => void
@@ -37,7 +60,15 @@ interface ThesisStoreValue {
   sendSignInLink: (email: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
+  requestCommander: (email: string) => Promise<CommanderRequestResult>
+  respondCommander: (requestId: string, decision: 'approved' | 'rejected') => Promise<void>
+  watchJournal: (ownerId: string, email: string) => Promise<void>
+  stopWatching: () => void
+  addWeekComment: (weekId: string, body: string) => Promise<void>
+  removeWeekComment: (commentId: string) => Promise<void>
 }
+
+const EMPTY_JOURNAL: PersistedState = { version: 3, entries: {}, weeks: {} }
 
 const ThesisContext = createContext<ThesisStoreValue | null>(null)
 const WRITE_ERROR = 'הנתונים נשמרו במכשיר. השמירה בענן לא הצליחה.'
@@ -55,9 +86,17 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
   const [cloudMode, setCloudMode] = useState<CloudMode>(cloudConfigured() ? 'checking' : 'off')
   const [cloudNotice, setCloudNotice] = useState<string | null>(null)
   const [email, setEmail] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [watching, setWatching] = useState<WatchedJournal | null>(null)
+  const [watched, setWatched] = useState<PersistedState>(EMPTY_JOURNAL)
+  const [links, setLinks] = useState<CommanderLink[]>([])
+  const [comments, setComments] = useState<WeekComment[]>([])
+  const [commanderNotice, setCommanderNotice] = useState<string | null>(null)
   const stateRef = useRef(state)
   const syncRef = useRef<SyncMarks>(loadSync())
   const sessionRef = useRef<CloudUser | null>(null)
+  const watchingRef = useRef<WatchedJournal | null>(null)
+  watchingRef.current = watching
   const revision = useRef(0)
   const chain = useRef(Promise.resolve())
   const kickTimer = useRef<number | null>(null)
@@ -202,19 +241,56 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
     }, 400)
   }, [enqueue, flushBody])
 
+  const refreshCommanders = useCallback(async () => {
+    const user = sessionRef.current
+    if (!user) return
+    try {
+      await ensureProfile(user)
+      setLinks(await listCommanderLinks())
+      setCommanderNotice(null)
+    } catch (caught) {
+      setCommanderNotice(caught instanceof Error ? caught.message : 'מפקדים עדיין לא זמינים. כדאי להריץ שוב את schema.sql ב-Supabase.')
+    }
+  }, [])
+
+  const loadComments = useCallback(async (ownerId: string) => {
+    try {
+      setComments(await listWeekComments(ownerId))
+    } catch (caught) {
+      setComments([])
+      setCommanderNotice(caught instanceof Error ? caught.message : 'לא הצלחנו לטעון הערות.')
+    }
+  }, [])
+
   useEffect(() => {
     if (!cloudConfigured()) return
     let unsubscribe = () => {}
     try {
       unsubscribe = subscribeUser((user) => {
+        const previous = sessionRef.current
         sessionRef.current = user
         setEmail(user?.email ?? null)
+        setUserId(user?.id ?? null)
         if (!user) {
           setCloudMode('signed-out')
+          watchingRef.current = null
+          setWatching(null)
+          setWatched(EMPTY_JOURNAL)
+          setLinks([])
+          setComments([])
+          setCommanderNotice(null)
           return
         }
+        if (previous && previous.id !== user.id) {
+          watchingRef.current = null
+          setWatching(null)
+          setWatched(EMPTY_JOURNAL)
+        }
         rememberAccount()
-        enqueue(() => pull(user.id))
+        enqueue(async () => {
+          await pull(user.id)
+          await refreshCommanders()
+        })
       })
     } catch {
       setCloudMode('error')
@@ -224,21 +300,49 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
       unsubscribe()
       if (kickTimer.current !== null) window.clearTimeout(kickTimer.current)
     }
-  }, [enqueue, pull])
+  }, [enqueue, pull, refreshCommanders])
+
+  useEffect(() => {
+    if (!userId) return
+    const ownerId = watching?.ownerId ?? userId
+    let cancel = false
+    void listWeekComments(ownerId)
+      .then((rows) => {
+        if (!cancel) setComments(rows)
+      })
+      .catch((caught: unknown) => {
+        if (cancel) return
+        setComments([])
+        setCommanderNotice(caught instanceof Error ? caught.message : 'לא הצלחנו לטעון הערות.')
+      })
+    return () => {
+      cancel = true
+    }
+  }, [userId, watching])
 
   useEffect(() => {
     function onVisible() {
       if (document.visibilityState !== 'visible') return
       const user = sessionRef.current
       if (!user) return
-      enqueue(() => pull(user.id))
+      enqueue(async () => {
+        await pull(user.id)
+        await refreshCommanders()
+        const ownerId = watchingRef.current?.ownerId ?? user.id
+        try {
+          setComments(await listWeekComments(ownerId))
+        } catch {
+          setComments([])
+        }
+      })
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [enqueue, pull])
+  }, [enqueue, pull, refreshCommanders])
 
   const saveEntry = useCallback(
     (entry: DailyEntry) => {
+      if (watchingRef.current) return
       const stored: DailyEntry = { ...entry }
       delete stored.isSample
       setState((prev) => {
@@ -260,6 +364,7 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
 
   const deleteEntry = useCallback(
     (date: string) => {
+      if (watchingRef.current) return
       const existing = stateRef.current.entries[date]
       setState((prev) => {
         const entries = { ...prev.entries }
@@ -284,6 +389,7 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
 
   const updateWeek = useCallback(
     (weekId: string, patch: Partial<Omit<WeekRecord, 'weekId'>>) => {
+      if (watchingRef.current) return
       const prev = stateRef.current
       const current = prev.weeks[weekId] ?? emptyWeek(weekId)
       const nextWeek = { ...current, ...patch, weekId }
@@ -369,6 +475,64 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
     await signOutCloud()
   }, [])
 
+  const requestCommander = useCallback(
+    async (address: string) => {
+      const result = await requestCommanderAccess(address)
+      await refreshCommanders()
+      return result
+    },
+    [refreshCommanders],
+  )
+
+  const respondCommander = useCallback(
+    async (requestId: string, decision: 'approved' | 'rejected') => {
+      await respondToCommander(requestId, decision)
+      await refreshCommanders()
+    },
+    [refreshCommanders],
+  )
+
+  const watchJournal = useCallback(async (ownerId: string, ownerEmail: string) => {
+    let remote
+    try {
+      remote = await fetchRemote(ownerId)
+    } catch (caught) {
+      throw commanderError(caught)
+    }
+    setWatched(remote.state)
+    const next = { ownerId, email: ownerEmail }
+    watchingRef.current = next
+    setWatching(next)
+  }, [])
+
+  const stopWatching = useCallback(() => {
+    watchingRef.current = null
+    setWatching(null)
+    setWatched(EMPTY_JOURNAL)
+  }, [])
+
+  const addWeekComment = useCallback(
+    async (weekId: string, body: string) => {
+      const user = sessionRef.current
+      const current = watchingRef.current
+      if (!user || !current) throw new Error('אפשר לכתוב הערה רק בזמן צפייה כמפקד.')
+      await insertWeekComment({ ownerId: current.ownerId, commanderId: user.id, weekId, body })
+      await loadComments(current.ownerId)
+    },
+    [loadComments],
+  )
+
+  const removeWeekComment = useCallback(
+    async (commentId: string) => {
+      const current = watchingRef.current
+      const user = sessionRef.current
+      if (!current || !user) return
+      await deleteWeekComment(commentId)
+      await loadComments(current.ownerId)
+    },
+    [loadComments],
+  )
+
   const sampleCount = useMemo(
     () => Object.values(state.entries).filter((entry) => entry.isSample).length,
     [state.entries],
@@ -376,12 +540,19 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThesisStoreValue>(
     () => ({
-      entries: state.entries,
-      weeks: state.weeks,
+      entries: watching ? watched.entries : state.entries,
+      weeks: watching ? watched.weeks : state.weeks,
+      ownEntries: state.entries,
+      ownWeeks: state.weeks,
       sampleCount,
       cloudMode,
       cloudEmail: email,
+      cloudUserId: userId,
       cloudNotice,
+      watching,
+      commanderLinks: links,
+      weekComments: comments,
+      commanderNotice,
       saveEntry,
       deleteEntry,
       updateWeek,
@@ -390,14 +561,27 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
       sendSignInLink,
       signInWithGoogle: signInGoogle,
       signOut,
+      requestCommander,
+      respondCommander,
+      watchJournal,
+      stopWatching,
+      addWeekComment,
+      removeWeekComment,
     }),
     [
+      watching,
+      watched.entries,
+      watched.weeks,
       state.entries,
       state.weeks,
       sampleCount,
       cloudMode,
       email,
+      userId,
       cloudNotice,
+      links,
+      comments,
+      commanderNotice,
       saveEntry,
       deleteEntry,
       updateWeek,
@@ -406,6 +590,12 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
       sendSignInLink,
       signInGoogle,
       signOut,
+      requestCommander,
+      respondCommander,
+      watchJournal,
+      stopWatching,
+      addWeekComment,
+      removeWeekComment,
     ],
   )
 

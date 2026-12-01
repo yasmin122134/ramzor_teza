@@ -1,10 +1,20 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { DAY_LETTERS, formatWeekRange, startOfWeek, toDateKey, weekDates } from '../lib/dates.ts'
-import { LIGHT_TEXT, environmentBadge, formatHours, formatScore, formatSleep, thesisDayLabel } from '../lib/labels.ts'
+import {
+  EXECUTION_OPTIONS,
+  LIGHT_TEXT,
+  RESEARCH_OPTIONS,
+  environmentBadge,
+  formatHours,
+  formatScore,
+  formatSleep,
+  thesisDayLabel,
+} from '../lib/labels.ts'
 import { DEFAULT_TARGET_HOURS } from '../lib/mix.ts'
 import { cn } from '../lib/cn.ts'
-import { dailyLight, dailyTotal, isCompleteThesisDay, summarizeStoredWeek } from '../lib/scoring.ts'
+import { dailyLight, dailyTotal, isCompleteThesisDay, summarizeStoredWeek, timeQualityScore } from '../lib/scoring.ts'
+import type { CompleteThesisDay } from '../lib/scoring.ts'
 import { useThesis } from '../store/ThesisStore.tsx'
 import type { DailyEntry } from '../types.ts'
 import { MixPills, StackedMix } from './MixBar.tsx'
@@ -23,7 +33,7 @@ export function WeekView({
   onToday: () => void
   onOpenDay: (date: string) => void
 }) {
-  const { entries, weeks, updateWeek } = useThesis()
+  const { entries, weeks, updateWeek, watching } = useThesis()
   const todayKey = toDateKey(new Date())
   const weekId = toDateKey(weekStart)
   const isCurrent = toDateKey(startOfWeek(new Date())) === weekId
@@ -133,25 +143,29 @@ export function WeekView({
               <p className="text-sm font-medium text-ink">יעד שבועי</p>
               <p className="text-xs text-stone-500">שעות לשבוע</p>
             </div>
-            <div dir="ltr" className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="הקטנת היעד השבועי"
-                onClick={() => changeTarget(-1)}
-                className="size-11 rounded-xl border border-stone-200 bg-white text-lg text-stone-800"
-              >
-                −
-              </button>
-              <span className="w-8 text-center text-sm font-semibold text-ink">{formatHours(target)}</span>
-              <button
-                type="button"
-                aria-label="הגדלת היעד השבועי"
-                onClick={() => changeTarget(1)}
-                className="size-11 rounded-xl border border-stone-200 bg-white text-lg text-stone-800"
-              >
-                +
-              </button>
-            </div>
+            {watching ? (
+              <span className="text-sm font-semibold text-ink">{formatHours(target)}</span>
+            ) : (
+              <div dir="ltr" className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="הקטנת היעד השבועי"
+                  onClick={() => changeTarget(-1)}
+                  className="size-11 rounded-xl border border-stone-200 bg-white text-lg text-stone-800"
+                >
+                  −
+                </button>
+                <span className="w-8 text-center text-sm font-semibold text-ink">{formatHours(target)}</span>
+                <button
+                  type="button"
+                  aria-label="הגדלת היעד השבועי"
+                  onClick={() => changeTarget(1)}
+                  className="size-11 rounded-xl border border-stone-200 bg-white text-lg text-stone-800"
+                >
+                  +
+                </button>
+              </div>
+            )}
           </div>
 
           {summary.thesisDaysCount > 0 ? (
@@ -202,11 +216,13 @@ export function WeekView({
       <WeeklyReflection
         key={weekId}
         weekId={weekId}
+        readOnly={Boolean(watching)}
         topAchievement={weeks[weekId]?.topAchievement ?? ''}
         bottleneck={weeks[weekId]?.bottleneck ?? ''}
         nextFirstStep={weeks[weekId]?.nextFirstStep ?? ''}
         onChange={(patch) => updateWeek(weekId, patch)}
       />
+      <WeekComments weekId={weekId} />
     </div>
   )
 }
@@ -244,7 +260,8 @@ function DayCard({
 }) {
   const total = entry ? dailyTotal(entry) : null
   const light = entry ? dailyLight(entry) : 'neutral'
-  const planned = Boolean(entry?.isThesisDay && !isCompleteThesisDay(entry))
+  const complete = Boolean(entry && isCompleteThesisDay(entry))
+  const planned = Boolean(entry?.isThesisDay && !complete)
   const goal = entry?.dailyGoal || (entry ? 'בלי יעד רשום' : isFuture ? 'עדיין לא הגיע' : 'טרם מולא · הקש לדיווח')
 
   return (
@@ -252,10 +269,11 @@ function DayCard({
       type="button"
       onClick={onOpen}
       className={cn(
-        'flex w-full items-center gap-3 overflow-hidden rounded-2xl border bg-white p-3 text-start shadow-sm',
+        'flex w-full flex-col gap-2 overflow-hidden rounded-2xl border bg-white p-3 text-start shadow-sm',
         isToday ? 'border-teal-300 ring-2 ring-teal-600/15' : 'border-stone-200',
       )}
     >
+      <span className="flex w-full items-center gap-3">
       <span className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-stone-50">
         <span className="text-[11px] text-stone-500">{DAY_LETTERS[day.getDay()]}</span>
         <span className="text-lg leading-none font-semibold text-ink">{day.getDate()}</span>
@@ -309,18 +327,51 @@ function DayCard({
         )}
         <span className="sr-only">{planned ? 'ממתין לסיכום' : entry ? LIGHT_TEXT[light] : 'אין דיווח'}</span>
       </span>
+      </span>
+      {entry && isCompleteThesisDay(entry) ? <DayScoreParts entry={entry} /> : null}
     </button>
   )
 }
 
+const BALANCE_CARD_LABEL = ['מרוח', 'הפסקה', 'אימון'] as const
+
+function DayScoreParts({ entry }: { entry: CompleteThesisDay }) {
+  const quality = timeQualityScore(entry.effectiveHours, entry.badIdleHours)
+  const parts = [
+    { label: 'ביצוע', value: `${formatScore(entry.executionScore)}/3`, hint: choiceLabel(EXECUTION_OPTIONS, entry.executionScore) },
+    { label: 'דרייב', value: `${formatScore(entry.researchDriveScore)}/1`, hint: choiceLabel(RESEARCH_OPTIONS, entry.researchDriveScore) },
+    { label: 'איכות', value: `${formatScore(quality)}/4`, hint: 'ניצולת' },
+    { label: 'איזון', value: `${formatScore(entry.balanceScore)}/2`, hint: BALANCE_CARD_LABEL[entry.balanceScore] ?? '' },
+  ]
+  return (
+    <span className="grid grid-cols-4 gap-1">
+      {parts.map((part) => (
+        <span key={part.label} className="min-w-0 rounded-lg bg-stone-50 px-1 py-1 text-center">
+          <span className="block truncate text-[10px] leading-4 text-stone-500">{part.label}</span>
+          <span dir="ltr" className="block text-sm leading-5 font-semibold text-ink">
+            {part.value}
+          </span>
+          <span className="block truncate text-[10px] leading-4 text-stone-600">{part.hint}</span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function choiceLabel(options: readonly { score: number; label: string }[], score: number): string {
+  return options.find((item) => item.score === score)?.label ?? ''
+}
+
 function WeeklyReflection({
   weekId,
+  readOnly,
   topAchievement,
   bottleneck,
   nextFirstStep,
   onChange,
 }: {
   weekId: string
+  readOnly: boolean
   topAchievement: string
   bottleneck: string
   nextFirstStep: string
@@ -369,9 +420,10 @@ function WeeklyReflection({
                 value={field.value}
                 rows={3}
                 maxLength={2000}
+                readOnly={readOnly}
                 onChange={(event) => onChange({ [field.key]: event.target.value })}
-                className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-base leading-6 text-ink outline-none"
-                placeholder="כמה מילים מספיקות"
+                className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-base leading-6 text-ink outline-none read-only:bg-white"
+                placeholder={readOnly ? '' : 'כמה מילים מספיקות'}
               />
             </label>
           ))}
@@ -379,4 +431,118 @@ function WeeklyReflection({
       ) : null}
     </section>
   )
+}
+
+function WeekComments({ weekId }: { weekId: string }) {
+  const { watching, cloudUserId, weekComments, addWeekComment, removeWeekComment } = useThesis()
+  const notes = weekComments.filter((comment) => comment.weekId === weekId)
+  const [body, setBody] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  if (!watching && notes.length === 0) return null
+
+  async function submit(event: { preventDefault: () => void }) {
+    event.preventDefault()
+    const text = body.trim()
+    if (!text) {
+      setError('ההערה ריקה.')
+      return
+    }
+    setSending(true)
+    setError(null)
+    try {
+      await addWeekComment(weekId, text)
+      setBody('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'לא הצלחנו לשלוח את ההערה.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <section className="mt-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
+      <h2 className="text-sm font-medium text-ink">הערות מפקדים</h2>
+      {notes.length > 0 ? (
+        <ul className="mt-3 space-y-3">
+          {notes.map((comment) => (
+            <li key={comment.id} className="rounded-2xl bg-stone-50 px-3 py-3">
+              <p dir="ltr" className="truncate text-left text-xs text-stone-500">
+                {comment.commanderEmail}
+                {comment.createdAt ? ` · ${formatCommentDate(comment.createdAt)}` : ''}
+              </p>
+              <p className="mt-1 text-sm leading-6 break-words whitespace-pre-wrap text-ink">{comment.body}</p>
+              {watching && cloudUserId === comment.commanderId ? (
+                pendingId === comment.id ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null)
+                        void removeWeekComment(comment.id)
+                          .then(() => setPendingId(null))
+                          .catch((caught: unknown) => {
+                            setError(caught instanceof Error ? caught.message : 'לא הצלחנו למחוק את ההערה.')
+                          })
+                      }}
+                      className="h-11 rounded-xl bg-rose-700 text-sm font-medium text-white"
+                    >
+                      מחיקה
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingId(null)}
+                      className="h-11 rounded-xl border border-stone-200 bg-white text-sm font-medium text-stone-800"
+                    >
+                      ביטול
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPendingId(comment.id)}
+                    className="mt-2 h-11 text-sm font-medium text-rose-700"
+                  >
+                    מחיקת ההערה
+                  </button>
+                )
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-sm leading-6 text-stone-500">עדיין אין הערות על השבוע הזה.</p>
+      )}
+      {watching ? (
+        <form onSubmit={(event) => void submit(event)} className="mt-3 space-y-2">
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-stone-800">הערה על השבוע</span>
+            <textarea
+              value={body}
+              rows={3}
+              maxLength={2000}
+              onChange={(event) => setBody(event.target.value)}
+              placeholder="מה רואים השבוע, ומה כדאי לשים לב אליו"
+              className="w-full resize-none rounded-xl border border-stone-200 px-3 py-2 text-base leading-6 text-ink outline-none"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={sending}
+            className="h-12 w-full rounded-xl bg-teal-800 text-sm font-medium text-white disabled:opacity-60"
+          >
+            {sending ? 'שולחים…' : 'שליחת הערה'}
+          </button>
+        </form>
+      ) : null}
+      {error ? <p className="mt-2 text-sm leading-6 text-rose-800">{error}</p> : null}
+    </section>
+  )
+}
+
+function formatCommentDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })
 }

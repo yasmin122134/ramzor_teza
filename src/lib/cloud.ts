@@ -25,6 +25,10 @@ export function cloudConfigured(): boolean {
   return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
 }
 
+export function supabaseClient(): SupabaseClient {
+  return requireClient()
+}
+
 function requireClient(): SupabaseClient {
   if (client) return client
   const url = import.meta.env.VITE_SUPABASE_URL

@@ -3,11 +3,12 @@ import { CircleHelp, Download, Trash, Upload } from 'lucide-react'
 import { backupFilename, downloadText, parseBackup, toCsv, toJson } from '../lib/backup.ts'
 import { useThesis } from '../store/ThesisStore.tsx'
 import type { PersistedState } from '../types.ts'
+import { CommanderSection } from './CommanderSection.tsx'
 import { ScoringGuide } from './ScoringGuide.tsx'
 import { Sheet } from './Sheet.tsx'
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
-  const { entries, weeks, sampleCount, cloudEmail, replaceAll, clearSamples } = useThesis()
+  const { ownEntries: entries, ownWeeks: weeks, sampleCount, cloudEmail, replaceAll, clearSamples } = useThesis()
   const jsonRef = useRef<HTMLInputElement>(null)
   const csvRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -70,6 +71,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           איך מחושב הציון
         </button>
         <CloudSection />
+        <CommanderSection onWatch={onClose} />
 
         <button type="button" onClick={exportJson} className={actionClass}>
           <Download className="size-5 shrink-0" aria-hidden="true" />

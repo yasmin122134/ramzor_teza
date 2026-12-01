@@ -20,7 +20,7 @@ export function App() {
 }
 
 function Shell() {
-  const { sampleCount, cloudMode } = useThesis()
+  const { sampleCount, cloudMode, watching, stopWatching } = useThesis()
   const statusLine =
     cloudMode === 'synced'
       ? 'מסונכרן לענן'
@@ -54,8 +54,27 @@ function Shell() {
           </button>
         </div>
       </header>
+      {watching ? (
+        <div className="border-b border-teal-200 bg-teal-50 px-4 py-3">
+          <div className="mx-auto flex w-full max-w-lg items-center justify-between gap-3">
+            <p className="min-w-0 text-sm leading-5 text-teal-950">
+              <span className="block font-medium">לקריאה בלבד</span>
+              <span dir="ltr" className="block truncate text-left">
+                {watching.email}
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={stopWatching}
+              className="h-11 shrink-0 rounded-xl bg-white px-3 text-sm font-medium text-teal-950"
+            >
+              חזרה ליומן שלי
+            </button>
+          </div>
+        </div>
+      ) : null}
       <main className="mx-auto w-full max-w-lg px-4 pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))]">
-        {sampleCount > 0 ? <SampleBanner /> : null}
+        {sampleCount > 0 && !watching ? <SampleBanner /> : null}
         {tab === 'week' ? (
           <WeekView
             weekStart={weekStart}

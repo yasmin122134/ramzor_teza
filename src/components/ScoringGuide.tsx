@@ -114,21 +114,9 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
         <h3 className="text-base font-semibold text-ink">צבע השבוע</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">שבוע בלי ימי תזה מלאים נשאר אפור: טרם דווח.</p>
         <ul className="mt-3 space-y-2">
-          <LightRow
-            tone="green"
-            range="ירוק"
-            text="ציון משוקלל 7.5 ומעלה, ולפחות 85% מיעד השעות."
-          />
-          <LightRow
-            tone="yellow"
-            range="צהוב"
-            text="התקדמות חלקית: איכות גבוהה עם 50%–84% מהשעות, או עמידה בשעות עם איכות בינונית."
-          />
-          <LightRow
-            tone="red"
-            range="אדום"
-            text="ציון משוקלל מתחת ל־5, או פחות מ־50% מיעד השעות."
-          />
+          <LightRow tone="green" range="ירוק" text="ציון משוקלל 8 ומעלה." />
+          <LightRow tone="yellow" range="צהוב" text="ציון משוקלל מ־6 ועד מתחת ל־8." />
+          <LightRow tone="red" range="אדום" text="ציון משוקלל מתחת ל־6." />
         </ul>
       </section>
 

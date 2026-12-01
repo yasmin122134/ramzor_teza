@@ -79,7 +79,7 @@ const sampleSummary = summarizeWeek(sampleList)
 assert(sampleSummary.rawAverage === 6.5, `sample raw ${sampleSummary.rawAverage}`)
 assert(sampleSummary.average === 5, `sample average ${sampleSummary.average}`)
 assert(sampleSummary.completionRatio === 0.625, `sample completion ratio ${sampleSummary.completionRatio}`)
-assert(sampleSummary.light === 'yellow', `sample light ${sampleSummary.light}`)
+assert(sampleSummary.light === 'red', `sample light ${sampleSummary.light}`)
 assert(sampleSummary.flags.length === 0, 'sample week has no flags')
 assert(sampleSummary.scheduledHours === 12.5, `scheduled ${sampleSummary.scheduledHours}`)
 assert(sampleSummary.effectiveHours === 8, `effective ${sampleSummary.effectiveHours}`)
@@ -100,7 +100,7 @@ const green = summarizeWeek(
 assert(green.rawAverage === 9 && green.average === 8.2 && green.completionRatio === 0.85 && green.light === 'green' && green.flags.length === 0, `clean green week ${green.average} ${green.light}`)
 
 const needsHours = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 20 })
-assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'red', 'under half the target hours is red even when the weighted score stays above 5')
+assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'yellow', 'a score of 6.7 stays yellow even under half the target hours')
 
 const exactGreen = summarizeWeek(
   [
@@ -117,7 +117,7 @@ const yellowFloor = summarizeWeek(
   [day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 })],
   { targetWeeklyHours: 3 },
 )
-assert(yellowFloor.rawAverage === 5 && yellowFloor.average === 5 && yellowFloor.completionRatio === 1 && yellowFloor.light === 'yellow', 'full hours at 5.0 stay yellow')
+assert(yellowFloor.rawAverage === 5 && yellowFloor.average === 5 && yellowFloor.completionRatio === 1 && yellowFloor.light === 'red', 'a score of 5 is red')
 
 const low = summarizeWeek(
   [
@@ -143,7 +143,7 @@ const fullTarget = summarizeWeek(
   ],
   { targetWeeklyHours: 20 },
 )
-assert(fullTarget.schedulingCompletionPct === 75 && fullTarget.completionRatio === 0.75 && fullTarget.average === 8.5 && fullTarget.light === 'yellow', '75% of the hour target stays yellow even with a high daily average')
+assert(fullTarget.schedulingCompletionPct === 75 && fullTarget.completionRatio === 0.75 && fullTarget.average === 8.5 && fullTarget.light === 'green', 'a score of 8.5 is green')
 
 const passive = summarizeWeek(
   [
@@ -189,7 +189,7 @@ const padding = summarizeWeek(
 )
 assert(padding.schedulingCompletionPct === 100, `padding completion ${padding.schedulingCompletionPct}`)
 assert(padding.flags.some((flag) => flag.message === FLAG_MESSAGES.padding), 'padding flag text')
-assert(padding.light === 'yellow', 'padding stays visible and leaves the week color to the score')
+assert(padding.average === 5 && padding.light === 'red', 'padding stays visible and a score of 5 is red')
 
 const enoughOutput = summarizeWeek(
   [
@@ -210,7 +210,7 @@ const bottleneck = summarizeWeek(
 )
 assert(bottleneck.stuckOutputCount === 2, 'non-thesis zero does not count')
 assert(bottleneck.flags.some((flag) => flag.message === FLAG_MESSAGES.bottleneck), 'bottleneck flag text')
-assert(bottleneck.average === 5.6 && bottleneck.light === 'yellow', 'bottleneck stays visible and leaves the week yellow')
+assert(bottleneck.average === 5.6 && bottleneck.light === 'red', 'bottleneck stays visible and a score of 5.6 is red')
 
 const tunnel = summarizeWeek(
   [
