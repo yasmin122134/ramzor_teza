@@ -6,6 +6,7 @@ import {
   FLAG_MESSAGES,
   dailyTotal,
   environmentInsights,
+  lightFromTotal,
   hasWritingAvoidance,
   sleepInsights,
   summarizeStoredWeek,
@@ -24,12 +25,22 @@ function mix(partial: Partial<WorkMix> = {}): WorkMix {
   return { builder: 0, drafting: 0, research: 0, maintenance: 0, ...partial }
 }
 
+function partsFromOutput(output: number | null): { executionScore: number | null; researchDriveScore: number | null } {
+  if (output === null) return { executionScore: null, researchDriveScore: null }
+  const executionScore = Math.min(3, Math.max(0, output))
+  return { executionScore, researchDriveScore: Math.round((output - executionScore) * 10) / 10 }
+}
+
 function day(partial: Partial<DailyEntry> & Pick<DailyEntry, 'date'>): DailyEntry {
+  const outputScore = partial.outputScore === undefined ? 4 : partial.outputScore
+  const derived = partsFromOutput(outputScore)
   return {
     isThesisDay: true,
     workMix: mix({ builder: 100 }),
     dailyGoal: 'יעד',
-    outputScore: 4,
+    outputScore,
+    executionScore: derived.executionScore,
+    researchDriveScore: derived.researchDriveScore,
     effectiveHours: 4,
     qualityIdleHours: 0.5,
     badIdleHours: 0,
@@ -51,6 +62,7 @@ assert(timeQualityScore(2.5, 0.5) === 3, '2.5 clean hours are 3')
 assert(timeQualityScore(3.5, 1) === 3, '3.5 with ratio under 0.85 is 3')
 assert(timeQualityScore(4, 0) === 4, 'four clean hours are 4')
 assert(timeQualityScore(4, 1) === 3, 'four hours with ratio 0.8 are 3')
+assert(lightFromTotal(4.5) === 'red' && lightFromTotal(5) === 'yellow' && lightFromTotal(7.5) === 'yellow' && lightFromTotal(8) === 'green', 'daily lights use the half-point gates')
 
 const today = new Date(2026, 10, 24)
 assert(today.getDay() === 2, '24 Nov 2026 is a Tuesday')
@@ -60,13 +72,13 @@ const sampleKeys = Object.keys(samples).sort()
 assert(sampleKeys.join() === '2026-11-22,2026-11-23,2026-11-24', `sample dates ${sampleKeys.join()}`)
 assert(sampleList.every((entry) => entry.isSample && entry.nextStepBreadcrumb.length > 0), 'samples carry breadcrumbs')
 assert(dailyTotal(samples['2026-11-22']!) === 3, 'sunday total')
-assert(dailyTotal(samples['2026-11-23']!) === 6, 'monday total')
+assert(dailyTotal(samples['2026-11-23']!) === 6.5, 'monday total')
 assert(dailyTotal(samples['2026-11-24']!) === 10, 'tuesday total')
 
 const sampleSummary = summarizeWeek(sampleList)
-assert(sampleSummary.rawAverage === 6.3, `sample raw ${sampleSummary.rawAverage}`)
-assert(sampleSummary.average === 5.8, `sample average ${sampleSummary.average}`)
-assert(sampleSummary.penalized, 'sample week is under the hour target')
+assert(sampleSummary.rawAverage === 6.5, `sample raw ${sampleSummary.rawAverage}`)
+assert(sampleSummary.average === 5, `sample average ${sampleSummary.average}`)
+assert(sampleSummary.completionRatio === 0.625, `sample completion ratio ${sampleSummary.completionRatio}`)
 assert(sampleSummary.light === 'yellow', `sample light ${sampleSummary.light}`)
 assert(sampleSummary.flags.length === 0, 'sample week has no flags')
 assert(sampleSummary.scheduledHours === 12.5, `scheduled ${sampleSummary.scheduledHours}`)
@@ -85,10 +97,10 @@ const green = summarizeWeek(
   ],
   { targetWeeklyHours: 10 },
 )
-assert(green.average === 9 && green.light === 'green' && green.flags.length === 0, `clean green week ${green.average} ${green.light}`)
+assert(green.rawAverage === 9 && green.average === 8.2 && green.completionRatio === 0.85 && green.light === 'green' && green.flags.length === 0, `clean green week ${green.average} ${green.light}`)
 
 const needsHours = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 20 })
-assert(needsHours.average === 9.5 && needsHours.penalized && needsHours.light === 'yellow', 'high score without the hour target stays yellow')
+assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'red', 'under half the target hours is red even when the weighted score stays above 5')
 
 const exactGreen = summarizeWeek(
   [
@@ -97,30 +109,31 @@ const exactGreen = summarizeWeek(
   ],
   { targetWeeklyHours: 10 },
 )
-assert(exactGreen.average === 7.5, `7.5 average got ${exactGreen.average}`)
-assert(exactGreen.light === 'red', 'balance 0 on two days is burnout, so red')
+assert(exactGreen.rawAverage === 7.5 && exactGreen.average === 7.1, `weighted 7.5 quality got ${exactGreen.average}`)
+assert(exactGreen.light === 'yellow', 'burnout stays visible and leaves a 7.1 week yellow')
 assert(exactGreen.flags.some((flag) => flag.message === FLAG_MESSAGES.burnout), 'burnout flag text')
 
-const yellowFloor = summarizeWeek([
-  day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
-])
-assert(yellowFloor.average === 5 && yellowFloor.light === 'yellow' && !yellowFloor.penalized, 'one day at 5.0 stays yellow')
+const yellowFloor = summarizeWeek(
+  [day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 })],
+  { targetWeeklyHours: 3 },
+)
+assert(yellowFloor.rawAverage === 5 && yellowFloor.average === 5 && yellowFloor.completionRatio === 1 && yellowFloor.light === 'yellow', 'full hours at 5.0 stay yellow')
 
 const low = summarizeWeek(
   [
-    day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
-    day({ date: '2026-11-23', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
-    day({ date: '2026-11-24', outputScore: 1, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
+    day({ date: '2026-11-22', executionScore: 1, researchDriveScore: 1, outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
+    day({ date: '2026-11-23', executionScore: 1, researchDriveScore: 1, outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
+    day({ date: '2026-11-24', executionScore: 0, researchDriveScore: 1, outputScore: 1, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
   ],
   { targetWeeklyHours: 10 },
 )
-assert(low.average === 4.7 && low.light === 'red' && low.flags.length === 0, `low week ${low.average} ${low.light}`)
+assert(low.rawAverage === 4.7 && low.average === 4.4 && low.light === 'red' && low.flags.length === 0, `low week ${low.average} ${low.light}`)
 
 const pushedRed = summarizeWeek([
   day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
   day({ date: '2026-11-23', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 }),
 ])
-assert(pushedRed.average === 4.5 && pushedRed.penalized && pushedRed.light === 'red', 'penalty can move a 5.0 week under 5')
+assert(pushedRed.rawAverage === 5 && pushedRed.average === 2.9 && pushedRed.light === 'red', 'low volume pulls a 5.0 quality week under 5')
 
 const fullTarget = summarizeWeek(
   [
@@ -130,7 +143,7 @@ const fullTarget = summarizeWeek(
   ],
   { targetWeeklyHours: 20 },
 )
-assert(fullTarget.schedulingCompletionPct === 75 && !fullTarget.penalized && fullTarget.light === 'yellow', '75% avoids the penalty and still misses green')
+assert(fullTarget.schedulingCompletionPct === 75 && fullTarget.completionRatio === 0.75 && fullTarget.average === 8.5 && fullTarget.light === 'yellow', '75% of the hour target stays yellow even with a high daily average')
 
 const passive = summarizeWeek(
   [
@@ -140,7 +153,7 @@ const passive = summarizeWeek(
   ],
   { targetWeeklyHours: 10 },
 )
-assert(passive.average === 10 && passive.light === 'red', 'high average still red with a flag')
+assert(passive.average === 10 && passive.light === 'green', 'a flag leaves a 10 week green')
 assert(passive.flags[0]?.message === FLAG_MESSAGES.passive, 'passive flag text')
 
 const justEnoughMaking = summarizeWeek(
@@ -176,7 +189,7 @@ const padding = summarizeWeek(
 )
 assert(padding.schedulingCompletionPct === 100, `padding completion ${padding.schedulingCompletionPct}`)
 assert(padding.flags.some((flag) => flag.message === FLAG_MESSAGES.padding), 'padding flag text')
-assert(padding.light === 'red', 'padding forces red')
+assert(padding.light === 'yellow', 'padding stays visible and leaves the week color to the score')
 
 const enoughOutput = summarizeWeek(
   [
@@ -197,7 +210,27 @@ const bottleneck = summarizeWeek(
 )
 assert(bottleneck.stuckOutputCount === 2, 'non-thesis zero does not count')
 assert(bottleneck.flags.some((flag) => flag.message === FLAG_MESSAGES.bottleneck), 'bottleneck flag text')
-assert(bottleneck.light === 'red', 'bottleneck forces red')
+assert(bottleneck.average === 5.6 && bottleneck.light === 'yellow', 'bottleneck stays visible and leaves the week yellow')
+
+const tunnel = summarizeWeek(
+  [
+    day({ date: '2026-11-22', executionScore: 3, researchDriveScore: 0, outputScore: 3 }),
+    day({ date: '2026-11-23', executionScore: 3, researchDriveScore: 0, outputScore: 3 }),
+    day({ date: '2026-11-24', executionScore: 3, researchDriveScore: 0, outputScore: 3 }),
+  ],
+  { targetWeeklyHours: 10 },
+)
+assert(tunnel.averageResearch === 0 && tunnel.flags.some((flag) => flag.message === FLAG_MESSAGES.tunnel), 'tunnel flag text')
+assert(tunnel.average === 9 && tunnel.light === 'green', 'tunnel vision stays visible and leaves a 9 week green')
+const curious = summarizeWeek(
+  [
+    day({ date: '2026-11-22', executionScore: 3, researchDriveScore: 0.5, outputScore: 3.5 }),
+    day({ date: '2026-11-23', executionScore: 3, researchDriveScore: 0.5, outputScore: 3.5 }),
+    day({ date: '2026-11-24', executionScore: 3, researchDriveScore: 0.5, outputScore: 3.5 }),
+  ],
+  { targetWeeklyHours: 10 },
+)
+assert(!curious.flags.some((flag) => flag.id === 'tunnel'), 'research drive of 0.5 is above the tunnel gate')
 
 const quiet = day({ date: '2026-11-01', workMix: mix({ research: 100 }), effectiveHours: 2 })
 const skipped = day({ date: '2026-11-15', workMix: mix({ maintenance: 100 }), effectiveHours: 2 })
@@ -216,8 +249,8 @@ const writing = summarizeStoredWeek(history, new Date(2026, 10, 22), 10)
 assert(writing.flags.some((flag) => flag.message === FLAG_MESSAGES.writing), 'writing flag text')
 
 const hypothesis = workoutHypothesis(sampleList)
-assert(hypothesis.workoutOutput === 4 && hypothesis.workoutQuality === 4 && hypothesis.workoutCount === 1, 'workout side')
-assert(hypothesis.restOutput === 1.5 && hypothesis.restQuality === 2.5 && hypothesis.restCount === 2, 'rest side')
+assert(hypothesis.workoutOutput === 4 && hypothesis.workoutResearch === 1 && hypothesis.workoutQuality === 4 && hypothesis.workoutCount === 1, 'workout side')
+assert(hypothesis.restOutput === 1.8 && hypothesis.restResearch === 0.3 && hypothesis.restQuality === 2.5 && hypothesis.restCount === 2, 'rest side')
 
 let stepped = mix({ builder: 100 })
 stepped = toggleType(stepped, 'drafting')
@@ -291,14 +324,15 @@ const migrated = sanitizeState({
     '2026-11-22': { weekId: '2026-11-22', targetWeeklyHours: 30, topAchievement: 'מהשבוע', bottleneck: '', nextFirstStep: '' },
   },
 })
-assert(migrated?.version === 2, 'saved state becomes version 2')
+assert(migrated?.version === 3, 'saved state becomes version 3')
+assert(migrated?.entries['2026-11-22']?.executionScore === 2 && migrated.entries['2026-11-22']?.researchDriveScore === 0, 'an old output score splits without the 0-2 remap')
 assert(migrated?.entries['2026-11-22']?.workMix.research === 100, 'research stays research')
 assert(migrated?.weeks['2026-11-22']?.targetWeeklyHours === 30, 'week record wins over the old reflection')
 assert(migrated?.weeks['2026-11-22']?.topAchievement === 'מהשבוע', 'week text wins')
 assert(migrated?.weeks['2026-11-15'] === undefined, 'an empty default week is not stored')
 
 const state = {
-  version: 2 as const,
+  version: 3 as const,
   entries: {
     '2026-11-22': day({
       date: '2026-11-22',
@@ -391,7 +425,8 @@ assert(summarizeWeek([moved]).average === summarizeWeek([stayed]).average, 'loca
 
 const places = environmentInsights(sampleList)
 assert(places.locations[0]?.location === 'lab' && places.locations[0].averageScore === 10, 'lab ranks first')
-assert(places.locations.find((item) => item.location === 'matlam_my_room')?.averageScore === 6, 'matlam score')
+assert(places.locations.find((item) => item.location === 'matlam_my_room')?.averageScore === 6.5, 'matlam score')
+assert(places.social.find((item) => item.context === 'body_doubling')?.averageResearch === 0.5, 'body doubling research drive')
 assert(places.locations.find((item) => item.location === 'home_other')?.averageScore === 3, 'home score')
 assert(places.locations.find((item) => item.location === 'batza')?.count === 0, 'unused locations stay empty')
 const homeRatio = places.locations.find((item) => item.location === 'home_other')?.cleanRatio ?? 0
@@ -432,9 +467,8 @@ const shortWeek = ['2026-11-22', '2026-11-23', '2026-11-24'].map((date) =>
 )
 const debt = summarizeWeek(shortWeek)
 assert(debt.flags.some((flag) => flag.message === FLAG_MESSAGES.sleep), 'three short nights raise sleep debt')
-assert(debt.light === 'red', 'sleep debt turns the week red')
-assert(debt.average === 10, 'sleep debt leaves the average intact')
-const twoShort = summarizeWeek(shortWeek.slice(0, 2))
+assert(debt.light === 'green' && debt.average === 10, 'sleep debt stays visible and leaves a 10 week green')
+const twoShort = summarizeWeek(shortWeek.slice(0, 2), { targetWeeklyHours: 16 })
 assert(!twoShort.flags.some((flag) => flag.id === 'sleep') && twoShort.light === 'green', 'two short nights stay under the flag')
 const withRestDay = summarizeWeek([
   ...shortWeek.slice(0, 2),
@@ -447,7 +481,7 @@ const under = slept.find((item) => item.bracket === 'under6')
 const mid = slept.find((item) => item.bracket === 'mid')
 const high = slept.find((item) => item.bracket === 'rested')
 assert(under?.averageScore === 3 && under.averageEffective === 1.5 && under.averageBadIdle === 2, 'short sleep stats')
-assert(mid?.averageScore === 6 && mid.averageEffective === 2.5 && mid.averageBadIdle === 0.5, 'mid sleep stats')
+assert(mid?.averageScore === 6.5 && mid.averageEffective === 2.5 && mid.averageBadIdle === 0.5, 'mid sleep stats')
 assert(high?.averageScore === 10 && high.averageEffective === 4 && high.averageBadIdle === 0, 'rested sleep stats')
 const ignoredSleep = sleepInsights([
   day({ date: '2026-11-22', isThesisDay: false, sleepHours: 4, outputScore: 4, balanceScore: 2 }),
@@ -457,7 +491,7 @@ assert(ignoredSleep.every((item) => item.count === 0), 'non-thesis days stay out
 const morning = day({ date: '2026-11-25', outputScore: null, balanceScore: null, sleepHours: 4, effectiveHours: 8, dailyGoal: 'לטיוט' })
 const withMorning = summarizeWeek([day({ date: '2026-11-22' }), morning])
 assert(dailyTotal(morning) === null, 'a morning plan has no score')
-assert(withMorning.thesisDaysCount === 1 && withMorning.average === 10, 'a morning plan stays out of the average')
+assert(withMorning.thesisDaysCount === 1 && withMorning.rawAverage === 10 && withMorning.average === 5.4, 'a morning plan stays out of the average')
 assert(withMorning.scheduledHours === 4.5, 'a morning plan does not add scheduled hours')
 assert(!withMorning.flags.some((flag) => flag.id === 'sleep'), 'a morning plan does not count as a short night')
 
@@ -481,5 +515,29 @@ assert(bareSleep?.sleepHours === 7, 'legacy entry defaults sleep')
 
 const oldSleepCsv = parseBackup(['type,date,isThesisDay,outputScore,balanceScore', 'entry,2026-11-22,true,2,1'].join('\n'))
 assert(oldSleepCsv.ok && oldSleepCsv.state.entries['2026-11-22']?.sleepHours === 7, 'old csv defaults sleep')
+assert(oldSleepCsv.ok && oldSleepCsv.state.entries['2026-11-22']?.executionScore === 2 && oldSleepCsv.state.entries['2026-11-22']?.researchDriveScore === 0, 'old csv output splits into the new parts')
+
+const legacyPair = sanitizeState({
+  version: 2,
+  entries: [
+    { date: '2026-11-22', isThesisDay: true, executionScore: 0, researchDriveScore: 0, balanceScore: 1 },
+    { date: '2026-11-23', isThesisDay: true, executionScore: 1, researchDriveScore: 1, balanceScore: 1 },
+    { date: '2026-11-24', isThesisDay: true, executionScore: 2, researchDriveScore: 2, balanceScore: 1 },
+  ],
+})
+assert(legacyPair?.entries['2026-11-22']?.executionScore === 0 && legacyPair.entries['2026-11-22']?.researchDriveScore === 0, 'legacy 0 stays 0')
+assert(legacyPair?.entries['2026-11-23']?.executionScore === 2 && legacyPair.entries['2026-11-23']?.researchDriveScore === 0.5, 'legacy 1 maps to execution 2 and research 0.5')
+assert(legacyPair?.entries['2026-11-24']?.executionScore === 3 && legacyPair.entries['2026-11-24']?.researchDriveScore === 1 && legacyPair.entries['2026-11-24']?.outputScore === 4, 'legacy 2 maps to execution 3 and research 1')
+
+const currentScale = sanitizeState({
+  version: 3,
+  entries: [{ date: '2026-11-22', isThesisDay: true, executionScore: 1, researchDriveScore: 0.5, outputScore: 1.5, balanceScore: 1 }],
+})
+assert(currentScale?.entries['2026-11-22']?.executionScore === 1 && currentScale.entries['2026-11-22']?.researchDriveScore === 0.5 && currentScale.entries['2026-11-22']?.outputScore === 1.5, 'version 3 keeps execution 1 and research 0.5')
+
+const halfStepCsv = parseBackup(
+  ['type,date,isThesisDay,executionScore,researchDriveScore,outputScore,balanceScore', 'entry,2026-11-23,true,1,0.5,1.5,1'].join('\n'),
+)
+assert(halfStepCsv.ok && halfStepCsv.state.entries['2026-11-23']?.executionScore === 1 && halfStepCsv.state.entries['2026-11-23']?.researchDriveScore === 0.5, 'new csv keeps the half-step research score')
 
 console.log('scoring and backup checks passed')

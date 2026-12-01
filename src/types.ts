@@ -13,6 +13,8 @@ export interface DailyEntry {
   isThesisDay: boolean
   workMix: WorkMix
   dailyGoal: string
+  executionScore: number | null
+  researchDriveScore: number | null
   outputScore: number | null
   effectiveHours: number
   qualityIdleHours: number
@@ -36,12 +38,12 @@ export interface WeekRecord {
 }
 
 export interface PersistedState {
-  version: 2
+  version: 3
   entries: Record<string, DailyEntry>
   weeks: Record<string, WeekRecord>
 }
 
-export type FlagId = 'padding' | 'passive' | 'burnout' | 'bottleneck' | 'writing' | 'sleep'
+export type FlagId = 'padding' | 'passive' | 'burnout' | 'bottleneck' | 'writing' | 'sleep' | 'tunnel'
 
 export interface RedFlag {
   id: FlagId
@@ -52,10 +54,11 @@ export interface WeeklySummary {
   light: Light
   average: number | null
   rawAverage: number | null
-  penalized: boolean
+  completionRatio: number | null
   thesisDaysCount: number
   averageBalance: number | null
   averageOutput: number | null
+  averageResearch: number | null
   stuckOutputCount: number
   scheduledHours: number
   effectiveHours: number
@@ -71,6 +74,8 @@ export interface DraftEntry {
   isThesisDay: boolean
   workMix: WorkMix
   dailyGoal: string
+  executionScore: number | null
+  researchDriveScore: number | null
   outputScore: number | null
   effectiveHours: number
   qualityIdleHours: number

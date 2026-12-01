@@ -107,7 +107,7 @@ export async function fetchRemote(userId: string): Promise<RemoteJournal> {
   const entries = bundleEntries(entryRows)
   const weeks = bundleWeeks(weekRows)
   return {
-    state: { version: 2, entries: entries.entries, weeks: weeks.weeks },
+    state: { version: 3, entries: entries.entries, weeks: weeks.weeks },
     entryStamps: entries.stamps,
     weekStamps: weeks.stamps,
   }

@@ -323,7 +323,7 @@ export function ThesisProvider({ children }: { children: ReactNode }) {
 
   const replaceAll = useCallback(
     (next: PersistedState) => {
-      const cleaned = { version: 2 as const, entries: next.entries, weeks: next.weeks }
+      const cleaned = { version: 3 as const, entries: next.entries, weeks: next.weeks }
       stateRef.current = cleaned
       setState(cleaned)
       const stamp = new Date().toISOString()

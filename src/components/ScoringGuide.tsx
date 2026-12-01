@@ -18,23 +18,41 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
         <h3 className="text-base font-semibold text-ink">הציון היומי</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          תוצר + איכות זמן + איזון. הטווח הוא <bdi dir="ltr">0–10</bdi>. יום בלי תוצר או בלי איזון נשמר, ועדיין בלי ציון.
+          ביצוע + דרייב מחקרי + איכות זמן + איזון. הטווח הוא <bdi dir="ltr">0–10</bdi>. יום בלי ביצוע, בלי דרייב או בלי
+          איזון נשמר, ועדיין בלי ציון.
         </p>
         <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
           <li>
-            <span className="font-medium text-ink">תוצר, </span>
-            <bdi dir="ltr">0–4</bdi>
-            <span>. 0 נתקעתי או לא יצא כלום, 2 התקדמות חלקית, 4 היעד הושלם. 1 ו־3 הם שלבי ביניים.</span>
+            <span className="font-medium text-ink">ביצוע היעד היומי, </span>
+            <bdi dir="ltr">0–3</bdi>
+            <span>
+              {' '}
+              נקודות. זה 75% ממשקל התפוקה, ומוודא שהמשימות שהוגדרו מתקדמות בפועל. 0 לא זז או נתקעתי, 1 התקדמות חלקית, 2
+              התקדמות משמעותית, 3 היעד הושלם.
+            </span>
           </li>
           <li>
-            <span className="font-medium text-ink">איכות זמן, </span>
-            <bdi dir="ltr">0–4</bdi>
-            <span>. נגזרת מהזמן האפקטיבי ומנבז לא טוב. נבז איכותי לא מוריד נקודות.</span>
+            <span className="font-medium text-ink">דרייב מחקרי והרחבת אופקים, </span>
+            <bdi dir="ltr">0–1</bdi>
+            <span>
+              {' '}
+              נקודות. זה 25% ממשקל התפוקה. 0 ביצוע טכני צר, 0.5 שאלות מעבר למשימה, 1 העמקה בלמה וחיבור לתמונה הרחבה. החלק
+              הזה מונע ראיית מנהרה.
+            </span>
           </li>
           <li>
-            <span className="font-medium text-ink">איזון, </span>
+            <span className="font-medium text-ink">איכות השעות, </span>
+            <bdi dir="ltr">0–4</bdi>
+            <span>
+              {' '}
+              נקודות. מחושבת אוטומטית מהיחס בין זמן אפקטיבי לזמן נבז לא טוב, עם תקרה של 3.5 שעות נקיות ומעלה כדי לא לעודד
+              ניפוח שעות.
+            </span>
+          </li>
+          <li>
+            <span className="font-medium text-ink">קיימות ואיזון, </span>
             <bdi dir="ltr">0–2</bdi>
-            <span>. 0 מרוח מול מסך, 1 הפסקה או התרעננות, 2 אימון או פעילות גופנית.</span>
+            <span>. שילוב של אימון, התאוששות ויום בלי להישאר מרוחים מול המסך, כדי למנוע שחיקה.</span>
           </li>
         </ul>
       </section>
@@ -64,8 +82,8 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
         <h3 className="text-base font-semibold text-ink">צבע היום</h3>
         <ul className="mt-3 space-y-2">
           <LightRow tone="green" range="8–10" text="יום חזק." />
-          <LightRow tone="yellow" range="5–7" text="יום בינוני." />
-          <LightRow tone="red" range="0–4" text="יום חלש." />
+          <LightRow tone="yellow" range="5–7.5" text="יום בינוני." />
+          <LightRow tone="red" range="0–4.5" text="יום חלש." />
         </ul>
         <p className="mt-3 text-sm leading-6 text-stone-600">יום ללא תזה, ויום שעוד ממתין לסיכום, נשארים בלי צבע.</p>
       </section>
@@ -79,24 +97,50 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">צבע השבוע</h3>
+        <h3 className="text-base font-semibold text-ink">הציון השבועי</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          הממוצע מחושב רק מימי תזה עם תוצר ואיזון. אם יש לפחות שני ימים כאלה, ושובצו פחות מ־<bdi dir="ltr">75%</bdi>{' '}
-          מיעד השעות, יורדות <bdi dir="ltr">0.5</bdi> נקודות. מעבר ל־<bdi dir="ltr">100%</bdi> לא מוסיף נקודות.
+          קודם מחושב ממוצע איכות יומי, רק מימי תזה עם ביצוע, דרייב ואיזון. אחר כך הוא משוקלל לפי עמידה ביעד השעות:
         </p>
+        <p className="mt-3 rounded-xl bg-stone-50 px-3 py-3 text-sm leading-6 text-ink">
+          <bdi dir="ltr">ממוצע איכות יומי × (0.4 + 0.6 × אחוז עמידה ביעד)</bdi>
+        </p>
+        <p className="mt-3 text-sm leading-6 text-stone-700">
+          40% הם ערך בסיס לאיכות העבודה שנעשתה. 60% תלויים בעמידה במסת השעות שתוכננה לשבוע. האחוז חסום ב־
+          <bdi dir="ltr">100%</bdi>, כך ששעות מעבר ליעד לא מוסיפות נקודות.
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-4">
+        <h3 className="text-base font-semibold text-ink">צבע השבוע</h3>
+        <p className="mt-2 text-sm leading-6 text-stone-700">שבוע בלי ימי תזה מלאים נשאר אפור: טרם דווח.</p>
         <ul className="mt-3 space-y-2">
-          <LightRow tone="green" range="ירוק" text="ממוצע 7.5 ומעלה, לפחות 80% מיעד השעות, ובלי אף דגל." />
-          <LightRow tone="yellow" range="צהוב" text="ממוצע 5 ומעלה, בלי דגל, ועדיין בלי שני התנאים של הירוק." />
-          <LightRow tone="red" range="אדום" text="ממוצע מתחת ל־5, או דגל אחד לפחות." />
+          <LightRow
+            tone="green"
+            range="ירוק"
+            text="ציון משוקלל 7.5 ומעלה, ולפחות 85% מיעד השעות."
+          />
+          <LightRow
+            tone="yellow"
+            range="צהוב"
+            text="התקדמות חלקית: איכות גבוהה עם 50%–84% מהשעות, או עמידה בשעות עם איכות בינונית."
+          />
+          <LightRow
+            tone="red"
+            range="אדום"
+            text="ציון משוקלל מתחת ל־5, או פחות מ־50% מיעד השעות."
+          />
         </ul>
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">דגלים שמאדימים את השבוע</h3>
+        <h3 className="text-base font-semibold text-ink">דגלים על השבוע</h3>
+        <p className="mt-2 text-sm leading-6 text-stone-700">
+          הדגלים מופיעים על כרטיס השבוע. הם לא משנים את הציון המשוקלל ולא את צבע השבוע.
+        </p>
         <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
           <li>
             <p className="font-medium text-ink">{FLAG_MESSAGES.padding}</p>
-            <p>הלו״ז מלא לפחות כמו היעד, והתפוקה הממוצעת מתחת ל־2.</p>
+            <p>הלו״ז מלא לפחות כמו היעד, והתפוקה הממוצעת (ביצוע ועוד דרייב) מתחת ל־2.</p>
           </li>
           <li>
             <p className="font-medium text-ink">{FLAG_MESSAGES.passive}</p>
@@ -108,7 +152,11 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
           </li>
           <li>
             <p className="font-medium text-ink">{FLAG_MESSAGES.bottleneck}</p>
-            <p>לפחות שני ימים עם תוצר 0.</p>
+            <p>לפחות שני ימים שבהם ביצוע היעד הוא 0.</p>
+          </li>
+          <li>
+            <p className="font-medium text-ink">{FLAG_MESSAGES.tunnel}</p>
+            <p>לפחות שלושה ימי תזה, וממוצע הדרייב המחקרי הוא 0.25 או פחות.</p>
           </li>
           <li>
             <p className="font-medium text-ink">{FLAG_MESSAGES.writing}</p>

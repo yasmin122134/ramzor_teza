@@ -12,7 +12,9 @@ create table if not exists public.daily_entries (
   is_thesis_day boolean not null,
   work_mix jsonb not null,
   daily_goal text not null default '',
-  output_score smallint,
+  output_score numeric,
+  execution_score numeric,
+  research_drive_score numeric,
   effective_hours numeric not null,
   quality_idle_hours numeric not null,
   bad_idle_hours numeric not null,
@@ -31,7 +33,9 @@ create table if not exists public.daily_entries (
   constraint daily_entries_social_check check (
     social_context in ('alone', 'body_doubling', 'collaborative')
   ),
-  constraint daily_entries_output_check check (output_score is null or output_score between 0 and 4),
+  constraint daily_entries_output_check check (output_score is null or (output_score >= 0 and output_score <= 4)),
+  constraint daily_entries_execution_check check (execution_score is null or execution_score in (0, 1, 2, 3)),
+  constraint daily_entries_research_check check (research_drive_score is null or research_drive_score in (0, 0.5, 1)),
   constraint daily_entries_balance_check check (balance_score is null or balance_score between 0 and 2),
   constraint daily_entries_hours_check check (
     effective_hours between 0 and 16
@@ -76,3 +80,13 @@ grant select, insert, update, delete on public.week_records to authenticated;
 alter table public.daily_entries add column if not exists sleep_hours numeric not null default 7;
 alter table public.daily_entries drop constraint if exists daily_entries_sleep_check;
 alter table public.daily_entries add constraint daily_entries_sleep_check check (sleep_hours between 0 and 10);
+
+alter table public.daily_entries add column if not exists execution_score numeric;
+alter table public.daily_entries add column if not exists research_drive_score numeric;
+alter table public.daily_entries alter column output_score type numeric using output_score::numeric;
+alter table public.daily_entries drop constraint if exists daily_entries_output_check;
+alter table public.daily_entries add constraint daily_entries_output_check check (output_score is null or (output_score >= 0 and output_score <= 4));
+alter table public.daily_entries drop constraint if exists daily_entries_execution_check;
+alter table public.daily_entries add constraint daily_entries_execution_check check (execution_score is null or execution_score in (0, 1, 2, 3));
+alter table public.daily_entries drop constraint if exists daily_entries_research_check;
+alter table public.daily_entries add constraint daily_entries_research_check check (research_drive_score is null or research_drive_score in (0, 0.5, 1));

@@ -42,6 +42,74 @@ function sanitizeScore(value: unknown, max: number): number | null {
   return value
 }
 
+function readNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+const EXECUTION_VALUES = new Set([0, 1, 2, 3])
+const RESEARCH_VALUES = new Set([0, 0.5, 1])
+
+function mapLegacyExecution(value: number): number {
+  if (value === 1) return 2
+  if (value === 2) return 3
+  return value
+}
+
+function mapLegacyResearch(value: number): number {
+  if (value === 1) return 0.5
+  if (value === 2) return 1
+  return value
+}
+
+function clampExecution(value: number): number | null {
+  const snapped = Math.round(value)
+  return EXECUTION_VALUES.has(snapped) ? snapped : null
+}
+
+function clampResearch(value: number): number | null {
+  const snapped = Math.round(value * 2) / 2
+  return RESEARCH_VALUES.has(snapped) ? snapped : null
+}
+
+function splitLegacyOutput(output: number): { executionScore: number; researchDriveScore: number } {
+  const executionScore = Math.min(3, output)
+  const researchDriveScore = Math.round((output - executionScore) * 10) / 10
+  return { executionScore, researchDriveScore }
+}
+
+function readOutputScore(value: unknown): number | null {
+  const numeric = readNumber(value)
+  if (numeric === null) return null
+  const snapped = Math.round(numeric * 2) / 2
+  if (snapped < 0 || snapped > 4) return null
+  return snapped
+}
+
+function readOutputParts(
+  raw: Record<string, unknown>,
+  legacy: boolean,
+): { executionScore: number | null; researchDriveScore: number | null; outputScore: number | null } {
+  const executionRaw = readNumber(raw.executionScore)
+  const researchRaw = readNumber(raw.researchDriveScore)
+  if (executionRaw !== null || researchRaw !== null) {
+    const executionScore = executionRaw === null ? null : clampExecution(legacy ? mapLegacyExecution(executionRaw) : executionRaw)
+    const researchDriveScore = researchRaw === null ? null : clampResearch(legacy ? mapLegacyResearch(researchRaw) : researchRaw)
+    const outputScore =
+      executionScore !== null && researchDriveScore !== null
+        ? Math.round((executionScore + researchDriveScore) * 10) / 10
+        : null
+    return { executionScore, researchDriveScore, outputScore }
+  }
+  const output = readOutputScore(raw.outputScore)
+  if (output === null) return { executionScore: null, researchDriveScore: null, outputScore: null }
+  return { ...splitLegacyOutput(output), outputScore: output }
+}
+
 function sanitizeHours(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
   const snapped = Math.round(value * 2) / 2
@@ -128,7 +196,7 @@ export function sanitizeSleep(value: unknown): number {
   return snapped
 }
 
-export function sanitizeEntry(raw: unknown): DailyEntry | null {
+export function sanitizeEntry(raw: unknown, legacy = false): DailyEntry | null {
   if (!isRecord(raw) || typeof raw.date !== 'string' || !isValidDateKey(raw.date)) return null
   const tags = Array.isArray(raw.balanceTags)
     ? raw.balanceTags.filter((tag): tag is string => typeof tag === 'string' && BALANCE_TAG_SET.has(tag))
@@ -138,7 +206,7 @@ export function sanitizeEntry(raw: unknown): DailyEntry | null {
     isThesisDay: raw.isThesisDay === true,
     workMix: mixFromRaw(raw),
     dailyGoal: typeof raw.dailyGoal === 'string' ? raw.dailyGoal.slice(0, 140) : '',
-    outputScore: sanitizeScore(raw.outputScore, 4),
+    ...readOutputParts(raw, legacy),
     ...hoursFromRaw(raw),
     balanceScore: sanitizeScore(raw.balanceScore, 2),
     balanceTags: tags,
@@ -185,16 +253,18 @@ function keepWeek(week: WeekRecord): boolean {
 
 export function sanitizeState(raw: unknown): PersistedState | null {
   if (!isRecord(raw)) return null
+  const storedVersion = typeof raw.version === 'number' && Number.isFinite(raw.version) ? raw.version : 2
+  const legacy = storedVersion < 3
 
   const entries: Record<string, DailyEntry> = {}
   if (Array.isArray(raw.entries)) {
     for (const item of raw.entries) {
-      const entry = sanitizeEntry(item)
+      const entry = sanitizeEntry(item, legacy)
       if (entry) entries[entry.date] = entry
     }
   } else if (isRecord(raw.entries)) {
     for (const value of Object.values(raw.entries)) {
-      const entry = sanitizeEntry(value)
+      const entry = sanitizeEntry(value, legacy)
       if (entry) entries[entry.date] = entry
     }
   } else if (raw.entries !== undefined) {
@@ -215,17 +285,17 @@ export function sanitizeState(raw: unknown): PersistedState | null {
   }
 
   if (Object.keys(entries).length > 4000) return null
-  return { version: 2, entries, weeks }
+  return { version: 3, entries, weeks }
 }
 
 export function loadState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw === null) return hasAccount() ? { version: 2, entries: {}, weeks: {} } : seedState(new Date())
+    if (raw === null) return hasAccount() ? { version: 3, entries: {}, weeks: {} } : seedState(new Date())
     const parsed: unknown = JSON.parse(raw)
-    return sanitizeState(parsed) ?? { version: 2, entries: {}, weeks: {} }
+    return sanitizeState(parsed) ?? { version: 3, entries: {}, weeks: {} }
   } catch {
-    return { version: 2, entries: {}, weeks: {} }
+    return { version: 3, entries: {}, weeks: {} }
   }
 }
 

@@ -6,6 +6,8 @@ function entry(
   fields: {
     workMix: WorkMix
     dailyGoal: string
+    executionScore: number
+    researchDriveScore: number
     outputScore: number
     effectiveHours: number
     qualityIdleHours: number
@@ -37,6 +39,8 @@ export function buildSampleEntries(today: Date): Record<string, DailyEntry> {
     [sun]: entry(sun, {
       workMix: { builder: 0, drafting: 0, research: 10, maintenance: 90 },
       dailyGoal: 'סידור ביבליוגרפיה וגיבוי קבצים',
+      executionScore: 1,
+      researchDriveScore: 0,
       outputScore: 1,
       effectiveHours: 1.5,
       qualityIdleHours: 0.5,
@@ -52,7 +56,9 @@ export function buildSampleEntries(today: Date): Record<string, DailyEntry> {
     [mon]: entry(mon, {
       workMix: { builder: 0, drafting: 0, research: 80, maintenance: 20 },
       dailyGoal: 'קריאת שני מאמרים על שיטות מעורבות',
-      outputScore: 2,
+      executionScore: 2,
+      researchDriveScore: 0.5,
+      outputScore: 2.5,
       effectiveHours: 2.5,
       qualityIdleHours: 1,
       badIdleHours: 0.5,
@@ -67,6 +73,8 @@ export function buildSampleEntries(today: Date): Record<string, DailyEntry> {
     [tue]: entry(tue, {
       workMix: { builder: 70, drafting: 20, research: 10, maintenance: 0 },
       dailyGoal: 'טיוטת תרשים זרימה למתודולוגיה',
+      executionScore: 3,
+      researchDriveScore: 1,
       outputScore: 4,
       effectiveHours: 4,
       qualityIdleHours: 0.5,
@@ -84,7 +92,7 @@ export function buildSampleEntries(today: Date): Record<string, DailyEntry> {
 
 export function seedState(today: Date): PersistedState {
   return {
-    version: 2,
+    version: 3,
     entries: buildSampleEntries(today),
     weeks: {},
   }

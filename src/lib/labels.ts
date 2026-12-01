@@ -94,7 +94,22 @@ export const LIGHT_TEXT: Record<Light, string> = {
 
 const isolateLtr = (value: string) => `\u2066${value}\u2069`
 
-export const OUTPUT_CAPTION = '0 נתקעתי/כלום · 2 התקדמות חלקית · 4 יעד הושלם'
+export const EXECUTION_OPTIONS = [
+  { score: 0, label: 'לא זז' },
+  { score: 1, label: 'חלקי' },
+  { score: 2, label: 'כמעט' },
+  { score: 3, label: 'הושלם' },
+] as const
+
+export const RESEARCH_OPTIONS = [
+  { score: 0, label: 'משימות' },
+  { score: 0.5, label: 'שאלות' },
+  { score: 1, label: 'למה' },
+] as const
+
+export const EXECUTION_CAPTION = '0 לא זז · 1 התקדמות חלקית · 2 התקדמות משמעותית · 3 היעד הושלם'
+
+export const RESEARCH_CAPTION = '0 רק משימות · 0.5 שאלות מעבר · 1 העמקה בלמה'
 
 export const REST_BALANCE_HINT = `איזון ${isolateLtr('0–1')}`
 
@@ -139,6 +154,11 @@ export const SLEEP_BRACKET_LABELS = {
 
 export function formatHours(value: number): string {
   const rounded = Math.round(value * 2) / 2
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+}
+
+export function formatScore(value: number): string {
+  const rounded = Math.round(value * 10) / 10
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 

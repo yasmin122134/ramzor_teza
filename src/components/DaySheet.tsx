@@ -7,13 +7,17 @@ import {
   DEFAULT_SLEEP_HOURS,
   DEFAULT_SOCIAL_CONTEXT,
   DEFAULT_WORK_LOCATION,
+  EXECUTION_CAPTION,
+  EXECUTION_OPTIONS,
   LOCATIONS,
-  OUTPUT_CAPTION,
+  RESEARCH_CAPTION,
+  RESEARCH_OPTIONS,
   SLEEP_MAX,
   SLEEP_MIN,
   SOCIAL_CONTEXTS,
   TIME_BUCKETS,
   formatHours,
+  formatScore,
   formatSleep,
 } from '../lib/labels.ts'
 import { canDecreaseBucket, canIncreaseBucket, nudgeHours, SCHEDULED_MAX, setScheduledTotal } from '../lib/hours.ts'
@@ -55,7 +59,12 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
       isThesisDay: draft.isThesisDay,
       workMix: draft.workMix,
       dailyGoal: draft.dailyGoal.trim(),
-      outputScore: draft.outputScore,
+      executionScore: draft.executionScore,
+      researchDriveScore: draft.researchDriveScore,
+      outputScore:
+        draft.executionScore === null || draft.researchDriveScore === null
+          ? null
+          : Math.round((draft.executionScore + draft.researchDriveScore) * 10) / 10,
       effectiveHours: draft.effectiveHours,
       qualityIdleHours: draft.qualityIdleHours,
       badIdleHours: draft.badIdleHours,
@@ -207,17 +216,25 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
               <section className="space-y-6">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">בסוף היום</h3>
-                  <p className="mt-1 text-sm leading-6 text-stone-500">תמהיל, תוצר, שעות ואיזון. משלימים כשהיום נגמר.</p>
+                  <p className="mt-1 text-sm leading-6 text-stone-500">תמהיל, ביצוע, דרייב, שעות ואיזון. משלימים כשהיום נגמר.</p>
                 </div>
 
               <WorkMixEditor mix={draft.workMix} onChange={(workMix) => update({ workMix })} />
 
-              <ScorePicker
-                label="תוצר"
-                caption={OUTPUT_CAPTION}
-                value={draft.outputScore}
-                max={4}
-                onChange={(outputScore) => update({ outputScore })}
+              <SegmentedScore
+                legend="🎯 ביצוע היעד היומי"
+                caption={EXECUTION_CAPTION}
+                value={draft.executionScore}
+                options={EXECUTION_OPTIONS}
+                onChange={(executionScore) => update(withOutput({ ...draft, executionScore }))}
+              />
+
+              <SegmentedScore
+                legend="🔭 דרייב מחקרי והרחבת אופקים"
+                caption={RESEARCH_CAPTION}
+                value={draft.researchDriveScore}
+                options={RESEARCH_OPTIONS}
+                onChange={(researchDriveScore) => update(withOutput({ ...draft, researchDriveScore }))}
               />
 
               <fieldset>
@@ -389,7 +406,7 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
                 ) : (
                   <p className="text-2xl leading-none font-semibold">
                     <span dir="ltr" className="inline-block">
-                      {total}
+                      {formatScore(total)}
                       <span className="text-sm font-medium opacity-70"> / 10</span>
                     </span>
                   </p>
@@ -462,38 +479,41 @@ function HourStepper({
   )
 }
 
-function ScorePicker({
-  label,
+function SegmentedScore({
+  legend,
   caption,
   value,
-  max,
+  options,
   onChange,
 }: {
-  label: string
+  legend: string
   caption: string
   value: number | null
-  max: number
+  options: readonly { score: number; label: string }[]
   onChange: (score: number) => void
 }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-stone-800">{label}</legend>
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${max + 1}, minmax(0, 1fr))` }}>
-        {Array.from({ length: max + 1 }, (_, score) => {
-          const selected = value === score
+      <legend className="mb-2 text-sm font-medium text-stone-800">{legend}</legend>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((option) => {
+          const selected = value === option.score
           return (
             <button
-              key={score}
+              key={option.score}
               type="button"
               aria-pressed={selected}
-              aria-label={`${label} ${score}`}
-              onClick={() => onChange(score)}
+              aria-label={`${legend} ${formatScore(option.score)} ${option.label}`}
+              onClick={() => onChange(option.score)}
               className={cn(
-                'h-12 rounded-xl border text-base font-semibold',
+                'flex min-h-12 flex-col items-center justify-center rounded-xl border px-0.5 py-1.5',
                 selected ? 'border-teal-800 bg-teal-800 text-white' : 'border-stone-200 bg-white text-stone-800',
               )}
             >
-              {score}
+              <span dir="ltr" className="text-base leading-none font-semibold">
+                {formatScore(option.score)}
+              </span>
+              <span className={cn('mt-1 text-[11px] leading-4', selected ? 'text-white' : 'text-stone-500')}>{option.label}</span>
             </button>
           )
         })}
@@ -503,12 +523,26 @@ function ScorePicker({
   )
 }
 
+function withOutput(draft: DraftEntry): Pick<DraftEntry, 'executionScore' | 'researchDriveScore' | 'outputScore'> {
+  const { executionScore, researchDriveScore } = draft
+  return {
+    executionScore,
+    researchDriveScore,
+    outputScore:
+      executionScore === null || researchDriveScore === null
+        ? null
+        : Math.round((executionScore + researchDriveScore) * 10) / 10,
+  }
+}
+
 function draftFromEntry(entry: DailyEntry | undefined): DraftEntry {
   if (!entry) {
     return {
       isThesisDay: true,
       workMix: defaultMix(),
       dailyGoal: '',
+      executionScore: null,
+      researchDriveScore: null,
       outputScore: null,
       effectiveHours: 0,
       qualityIdleHours: 0,
@@ -526,6 +560,8 @@ function draftFromEntry(entry: DailyEntry | undefined): DraftEntry {
     isThesisDay: entry.isThesisDay,
     workMix: { ...entry.workMix },
     dailyGoal: entry.dailyGoal,
+    executionScore: entry.executionScore,
+    researchDriveScore: entry.researchDriveScore,
     outputScore: entry.outputScore,
     effectiveHours: entry.effectiveHours,
     qualityIdleHours: entry.qualityIdleHours,
@@ -543,12 +579,18 @@ function draftFromEntry(entry: DailyEntry | undefined): DraftEntry {
 function missingFields(draft: DraftEntry): string[] {
   if (!draft.isThesisDay) return []
   const missing: string[] = []
-  if (draft.outputScore === null) missing.push('תוצר')
+  if (draft.executionScore === null) missing.push('ביצוע')
+  if (draft.researchDriveScore === null) missing.push('דרייב')
   if (draft.balanceScore === null) missing.push('איזון')
   return missing
 }
 
 function scoreTotal(draft: DraftEntry): number | null {
-  if (draft.outputScore === null || draft.balanceScore === null) return null
-  return draft.outputScore + timeQualityScore(draft.effectiveHours, draft.badIdleHours) + draft.balanceScore
+  if (draft.executionScore === null || draft.researchDriveScore === null || draft.balanceScore === null) return null
+  return (
+    draft.executionScore +
+    draft.researchDriveScore +
+    timeQualityScore(draft.effectiveHours, draft.badIdleHours) +
+    draft.balanceScore
+  )
 }

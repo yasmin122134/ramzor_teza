@@ -13,12 +13,23 @@ function assert(condition: boolean, message: string): void {
 }
 
 function entry(date: string, partial: Partial<DailyEntry> = {}): DailyEntry {
+  const outputScore = partial.outputScore === undefined ? 4 : partial.outputScore
+  const executionScore =
+    partial.executionScore !== undefined ? partial.executionScore : outputScore === null ? null : Math.min(3, outputScore)
+  const researchDriveScore =
+    partial.researchDriveScore !== undefined
+      ? partial.researchDriveScore
+      : outputScore === null || executionScore === null
+        ? null
+        : Math.round((outputScore - executionScore) * 10) / 10
   return {
     date,
     isThesisDay: true,
     workMix: { builder: 100, drafting: 0, research: 0, maintenance: 0 },
     dailyGoal: '',
-    outputScore: 4,
+    executionScore,
+    researchDriveScore,
+    outputScore,
     effectiveHours: 1,
     qualityIdleHours: 0,
     badIdleHours: 0,
@@ -28,7 +39,11 @@ function entry(date: string, partial: Partial<DailyEntry> = {}): DailyEntry {
     nextStepBreadcrumb: '',
     workLocation: 'lab',
     socialContext: 'alone',
+    sleepHours: 7,
     ...partial,
+    executionScore,
+    researchDriveScore,
+    outputScore,
   }
 }
 
@@ -45,7 +60,7 @@ function week(weekId: string, partial: Partial<WeekRecord> = {}): WeekRecord {
 
 function state(entries: DailyEntry[], weeks: WeekRecord[] = []): PersistedState {
   return {
-    version: 2,
+    version: 3,
     entries: Object.fromEntries(entries.map((item) => [item.date, item])),
     weeks: Object.fromEntries(weeks.map((item) => [item.weekId, item])),
   }
@@ -164,6 +179,23 @@ const row = rowToEntry({
   updated_at: later,
 })
 assert(row?.effectiveHours === 4 && row.qualityIdleHours === 0.5 && row.outputScore === 4, 'numeric strings become hours and scores')
+assert(row?.executionScore === 3 && row.researchDriveScore === 1, 'an output-only cloud row splits into execution and research')
+const scoredRow = rowToEntry({
+  date: '2026-11-25',
+  is_thesis_day: true,
+  work_mix: { builder: 100, drafting: 0, research: 0, maintenance: 0 },
+  execution_score: 1,
+  research_drive_score: '0.5',
+  output_score: '1.5',
+  effective_hours: 2,
+  quality_idle_hours: 0,
+  bad_idle_hours: 0,
+  balance_score: 1,
+  work_location: 'lab',
+  social_context: 'alone',
+  sleep_hours: 7,
+})
+assert(scoredRow?.executionScore === 1 && scoredRow.researchDriveScore === 0.5 && scoredRow.outputScore === 1.5, 'cloud rows keep the new score scale')
 assert(row?.workLocation === 'lab' && row.socialContext === 'collaborative' && row.balanceScore === null, 'environment and empty balance survive the row')
 assert(row?.sleepHours === 5.5, 'sleep survives the row')
 assert(rowToEntry({ date: 'nope' }) === null, 'a bad row is dropped')

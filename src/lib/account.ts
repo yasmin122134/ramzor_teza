@@ -20,6 +20,8 @@ export interface EntryRow {
   work_mix: WorkMix
   daily_goal: string
   output_score: number | null
+  execution_score: number | null
+  research_drive_score: number | null
   effective_hours: number
   quality_idle_hours: number
   bad_idle_hours: number
@@ -110,7 +112,7 @@ export function withoutSamples(state: PersistedState): PersistedState {
   for (const [date, entry] of Object.entries(state.entries)) {
     if (!entry.isSample) entries[date] = entry
   }
-  return { version: 2, entries, weeks: state.weeks }
+  return { version: 3, entries, weeks: state.weeks }
 }
 
 export function withStamps(state: PersistedState, marks: SyncMarks, now: string): SyncMarks {
@@ -161,6 +163,8 @@ export function entryToRow(userId: string, entry: DailyEntry, updatedAt: string)
     work_mix: entry.workMix,
     daily_goal: entry.dailyGoal,
     output_score: entry.outputScore,
+    execution_score: entry.executionScore,
+    research_drive_score: entry.researchDriveScore,
     effective_hours: entry.effectiveHours,
     quality_idle_hours: entry.qualityIdleHours,
     bad_idle_hours: entry.badIdleHours,
@@ -204,6 +208,8 @@ export function rowToEntry(raw: unknown): DailyEntry | null {
     workMix: mix,
     dailyGoal: raw.daily_goal,
     outputScore: asNumber(raw.output_score, null),
+    executionScore: asNumber(raw.execution_score, null),
+    researchDriveScore: asNumber(raw.research_drive_score, null),
     effectiveHours: asNumber(raw.effective_hours, 0),
     qualityIdleHours: asNumber(raw.quality_idle_hours, 0),
     badIdleHours: asNumber(raw.bad_idle_hours, 0),
@@ -372,7 +378,7 @@ export function mergeAccount(
   }
 
   return {
-    state: { version: 2, entries, weeks },
+    state: { version: 3, entries, weeks },
     marks: next,
     uploadEntries,
     uploadWeeks,

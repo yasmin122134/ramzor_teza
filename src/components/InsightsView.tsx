@@ -1,5 +1,5 @@
 import { DAY_LETTERS, addDays, formatChartLabel, formatDayMonth, recentWeekStarts, toDateKey } from '../lib/dates.ts'
-import { LIGHT_TEXT, REST_BALANCE_HINT, SLEEP_BRACKET_LABELS, WORK_TYPES, dayCountLabel, formatHours, locationMeta, socialMeta } from '../lib/labels.ts'
+import { LIGHT_TEXT, REST_BALANCE_HINT, SLEEP_BRACKET_LABELS, WORK_TYPES, dayCountLabel, formatHours, formatScore, locationMeta, socialMeta } from '../lib/labels.ts'
 import { DEFAULT_TARGET_HOURS, WORK_ORDER } from '../lib/mix.ts'
 import { cn } from '../lib/cn.ts'
 import { dailyLight, environmentInsights, isCompleteThesisDay, overallMix, sleepInsights, summarizeStoredWeek, workoutHypothesis } from '../lib/scoring.ts'
@@ -63,7 +63,9 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
 
       <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
         <h3 className="text-base font-semibold text-ink">מגמת הציון השבועי</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-500">שמונה שבועות עד השבוע המוצג, מהישן משמאל אל החדש. אפור: אין דיווח.</p>
+        <p className="mt-1 text-sm leading-6 text-stone-500">
+          שמונה שבועות עד השבוע המוצג, מהישן משמאל אל החדש. הגובה הוא הציון המשוקלל. אפור: אין דיווח.
+        </p>
         <div dir="ltr" className="mt-4 flex h-44 items-end gap-1">
           {scoreWeeks.map((week) => {
             const average = week.summary.average
@@ -71,12 +73,12 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
             return (
               <div key={week.id} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className="text-[10px] font-medium text-stone-500" dir="ltr">
-                  {average === null ? '–' : average.toFixed(1)}
+                  {average === null ? '–' : formatScore(average)}
                 </span>
                 <div className="flex h-28 w-full items-end">
                   <div
                     role="img"
-                    aria-label={`${formatChartLabel(week.start)}, ${average === null ? 'טרם דווח' : average.toFixed(1)}, ${LIGHT_TEXT[week.summary.light]}`}
+                    aria-label={`${formatChartLabel(week.start)}, ${average === null ? 'טרם דווח' : formatScore(average)}, ${LIGHT_TEXT[week.summary.light]}`}
                     className={cn(
                       'w-full rounded-t-md',
                       LIGHT_TONE[week.summary.light].bar,
@@ -170,7 +172,7 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 text-sm font-medium text-ink">{meta.full}</p>
                   <p className="shrink-0 text-sm font-semibold text-ink">
-                    <bdi dir="ltr">{item.averageScore === null ? '—' : item.averageScore.toFixed(1)}</bdi>
+                    <bdi dir="ltr">{item.averageScore === null ? '—' : formatScore(item.averageScore)}</bdi>
                   </p>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100">
@@ -198,7 +200,7 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
 
       <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
         <h3 className="text-base font-semibold text-ink">אפקט החברה</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-500">תוצר, איכות זמן ונבז לא טוב. המודגש הוא המקום עם הכי מעט הסחות.</p>
+        <p className="mt-1 text-sm leading-6 text-stone-500">ביצוע, דרייב מחקרי, איכות זמן ונבז לא טוב. המודגש הוא המקום עם הכי מעט הסחות.</p>
         <div className="mt-4 space-y-2">
           {environment.social.map((item) => {
             const meta = socialMeta(item.context)
@@ -212,9 +214,10 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
                   <p className="text-sm font-medium text-ink">{meta.full}</p>
                   <p className="text-xs text-stone-500">{item.count === 0 ? 'אין נתונים' : dayCountLabel(item.count)}</p>
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-1 text-center">
-                  <MiniStat label="תפוקה" value={item.averageOutput === null ? '—' : item.averageOutput.toFixed(1)} />
-                  <MiniStat label="איכות זמן" value={item.averageQuality === null ? '—' : item.averageQuality.toFixed(1)} />
+                <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+                  <MiniStat label="ביצוע" value={item.averageExecution === null ? '—' : formatScore(item.averageExecution)} />
+                  <MiniStat label="דרייב" value={item.averageResearch === null ? '—' : formatScore(item.averageResearch)} />
+                  <MiniStat label="איכות זמן" value={item.averageQuality === null ? '—' : formatScore(item.averageQuality)} />
                   <MiniStat label="נבז לא טוב" value={item.averageBadIdle === null ? '—' : formatHours(item.averageBadIdle)} />
                 </div>
               </div>
@@ -235,7 +238,7 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
                 <p className="text-xs text-stone-500">{item.count === 0 ? 'אין נתונים' : dayCountLabel(item.count)}</p>
               </div>
               <div className="mt-2 grid grid-cols-3 gap-1 text-center">
-                <MiniStat label="ציון" value={item.averageScore === null ? '—' : item.averageScore.toFixed(1)} />
+                <MiniStat label="ציון" value={item.averageScore === null ? '—' : formatScore(item.averageScore)} />
                 <MiniStat label="אפקטיבי" value={item.averageEffective === null ? '—' : formatHours(item.averageEffective)} />
                 <MiniStat label="נבז לא טוב" value={item.averageBadIdle === null ? '—' : formatHours(item.averageBadIdle)} />
               </div>
@@ -249,12 +252,13 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
 
       <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
         <h3 className="text-base font-semibold text-ink">השערת אימון</h3>
-        <p className="mt-1 text-sm leading-6 text-stone-500">ממוצע תוצר ואיכות זמן בימי אימון מול ימים ללא אימון.</p>
+        <p className="mt-1 text-sm leading-6 text-stone-500">ממוצע תפוקה, דרייב מחקרי ואיכות זמן בימי אימון מול ימים ללא אימון. הדרייב הוא בסולם 0–1.</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <HypothesisCard
             title="ימי אימון"
             hint="איזון 2"
             output={hypothesis.workoutOutput}
+            research={hypothesis.workoutResearch}
             quality={hypothesis.workoutQuality}
             count={hypothesis.workoutCount}
             tone="border-emerald-200 bg-emerald-50"
@@ -263,6 +267,7 @@ export function InsightsView({ weekStart, onOpenDay }: { weekStart: Date; onOpen
             title="ללא אימון"
             hint={REST_BALANCE_HINT}
             output={hypothesis.restOutput}
+            research={hypothesis.restResearch}
             quality={hypothesis.restQuality}
             count={hypothesis.restCount}
             tone="border-stone-200 bg-stone-50"
@@ -344,8 +349,8 @@ function SleepSentence({ rows }: { rows: SleepInsight[] }) {
   if (!low?.count || !high?.count || low.averageScore === null || high.averageScore === null) {
     return <>כדי לראות את הקשר, צריך ימי תזה גם עם פחות מ-6 שעות שינה וגם עם 7.5+.</>
   }
-  const lowScore = low.averageScore.toFixed(1)
-  const highScore = high.averageScore.toFixed(1)
+  const lowScore = formatScore(low.averageScore)
+  const highScore = formatScore(high.averageScore)
   if (high.averageScore > low.averageScore) {
     return (
       <>
@@ -371,6 +376,7 @@ function HypothesisCard({
   title,
   hint,
   output,
+  research,
   quality,
   count,
   tone,
@@ -378,6 +384,7 @@ function HypothesisCard({
   title: string
   hint: string
   output: number | null
+  research: number | null
   quality: number | null
   count: number
   tone: string
@@ -389,13 +396,19 @@ function HypothesisCard({
       <p className="mt-2 text-[11px] text-stone-500">תפוקה</p>
       <p className="text-2xl font-semibold tracking-tight text-ink">
         <span dir="ltr" className="inline-block">
-          {output === null ? '—' : output.toFixed(1)}
+          {output === null ? '—' : formatScore(output)}
+        </span>
+      </p>
+      <p className="mt-1 text-[11px] text-stone-500">דרייב</p>
+      <p className="text-2xl font-semibold tracking-tight text-ink">
+        <span dir="ltr" className="inline-block">
+          {research === null ? '—' : formatScore(research)}
         </span>
       </p>
       <p className="mt-1 text-[11px] text-stone-500">איכות זמן</p>
       <p className="text-2xl font-semibold tracking-tight text-ink">
         <span dir="ltr" className="inline-block">
-          {quality === null ? '—' : quality.toFixed(1)}
+          {quality === null ? '—' : formatScore(quality)}
         </span>
       </p>
       <p className="text-xs text-stone-500">{count === 0 ? 'אין נתונים' : dayCountLabel(count)}</p>
@@ -408,14 +421,18 @@ function hypothesisSentence(hypothesis: ReturnType<typeof workoutHypothesis>): s
     return 'כדי לראות קשר, צריך לפחות יום אימון אחד ויום בלי אימון.'
   }
   const outputDiff = Math.round((hypothesis.workoutOutput - hypothesis.restOutput) * 10) / 10
-  const output = sideSentence('ציון התוצר', 'גבוה', outputDiff)
-  if (hypothesis.workoutQuality === null || hypothesis.restQuality === null) return output
+  const output = sideSentence('ציון התפוקה', 'גבוה', outputDiff)
+  const research =
+    hypothesis.workoutResearch === null || hypothesis.restResearch === null
+      ? ''
+      : ` ${sideSentence('הדרייב המחקרי', 'גבוה', Math.round((hypothesis.workoutResearch - hypothesis.restResearch) * 10) / 10)}`
+  if (hypothesis.workoutQuality === null || hypothesis.restQuality === null) return `${output}${research}`
   const qualityDiff = Math.round((hypothesis.workoutQuality - hypothesis.restQuality) * 10) / 10
-  return `${output} ${sideSentence('איכות הזמן', 'גבוהה', qualityDiff)}`
+  return `${output}${research} ${sideSentence('איכות הזמן', 'גבוהה', qualityDiff)}`
 }
 
 function sideSentence(subject: string, higher: string, diff: number): string {
-  const amount = `\u2066${Math.abs(diff).toFixed(1)}\u2069`
+  const amount = `\u2066${formatScore(Math.abs(diff))}\u2069`
   if (diff > 0) return `בימי אימון ${subject} ${higher} ב־${amount}.`
   if (diff < 0) return `בימים ללא אימון ${subject} ${higher} ב־${amount}.`
   return `${subject} זהה בימי אימון ובימים ללא אימון.`

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { DAY_LETTERS, formatWeekRange, startOfWeek, toDateKey, weekDates } from '../lib/dates.ts'
-import { LIGHT_TEXT, environmentBadge, formatHours, formatSleep, thesisDayLabel } from '../lib/labels.ts'
+import { LIGHT_TEXT, environmentBadge, formatHours, formatScore, formatSleep, thesisDayLabel } from '../lib/labels.ts'
 import { DEFAULT_TARGET_HOURS } from '../lib/mix.ts'
 import { cn } from '../lib/cn.ts'
 import { dailyLight, dailyTotal, isCompleteThesisDay, summarizeStoredWeek } from '../lib/scoring.ts'
@@ -85,22 +85,22 @@ export function WeekView({
         <div className="p-4">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm text-stone-500">ממוצע שבועי</p>
+              <p className="text-sm text-stone-500">ציון שבועי משוקלל</p>
               <p className="mt-1 text-4xl font-semibold tracking-tight text-ink">
                 <span dir="ltr" className="inline-block">
-                  {summary.average === null ? '—' : summary.average.toFixed(1)}
+                  {summary.average === null ? '—' : formatScore(summary.average)}
                   <span className="text-base font-medium text-stone-400"> / 10</span>
                 </span>
               </p>
+              {summary.rawAverage !== null ? (
+                <p className="mt-1 text-sm text-stone-600">
+                  ממוצע איכות יומי <bdi dir="ltr">{formatScore(summary.rawAverage)} / 10</bdi>
+                </p>
+              ) : null}
               <p className="mt-1 text-sm text-stone-600">{thesisDayLabel(summary.thesisDaysCount)}</p>
             </div>
             <TrafficBadge light={summary.light} />
           </div>
-          {summary.penalized ? (
-            <p className="mt-3 text-sm leading-6 text-amber-950">
-              הופחת <bdi dir="ltr">0.5</bdi> כי שובצו פחות מ־<bdi dir="ltr">75%</bdi> מהיעד השבועי
-            </p>
-          ) : null}
 
           <div className="mt-4">
             <div className="flex items-end justify-between gap-3">
@@ -116,7 +116,7 @@ export function WeekView({
               <div
                 className={cn(
                   'h-full rounded-full',
-                  completion === null ? 'bg-stone-200' : completion >= 80 ? 'bg-teal-600' : completion >= 75 ? 'bg-amber-400' : 'bg-rose-500',
+                  completion === null ? 'bg-stone-200' : completion >= 85 ? 'bg-teal-600' : completion >= 50 ? 'bg-amber-400' : 'bg-rose-500',
                 )}
                 style={{ width: `${completion === null ? 0 : Math.min(100, completion)}%` }}
               />
@@ -302,7 +302,7 @@ function DayCard({
       <span className="flex shrink-0 flex-col items-center">
         {entry?.isThesisDay && total !== null ? (
           <span className={cn('flex size-11 items-center justify-center rounded-full text-sm font-bold', LIGHT_TONE[light].solid)}>
-            <span dir="ltr">{total}</span>
+            <span dir="ltr">{formatScore(total)}</span>
           </span>
         ) : (
           <span className="flex size-11 items-center justify-center rounded-full bg-stone-100 text-sm text-stone-400">–</span>

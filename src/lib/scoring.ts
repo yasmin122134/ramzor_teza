@@ -9,6 +9,7 @@ export const FLAG_MESSAGES = {
   bottleneck: '⚠️ תקיעות טכנית (כדאי להתייעץ עם המנחה)',
   writing: '⚠️ הימנעות מכתיבה (3 שבועות ללא ניסוח טקסט חדש)',
   sleep: '⚠️ חוב שינה מצטבר (3+ ימים עם פחות מ-6 שעות שינה)',
+  tunnel: '⚠️ ראיית מנהרה טכנית (הרבה ביצוע, מעט חשיבה מחקרית רחבה)',
 } as const
 
 export function round1FromSum(sum: number, count: number): number {
@@ -29,21 +30,36 @@ export function scheduledHours(entry: Pick<DailyEntry, 'effectiveHours' | 'quali
   return entry.effectiveHours + entry.qualityIdleHours + entry.badIdleHours
 }
 
-export function isCompleteThesisDay(entry: DailyEntry): entry is DailyEntry & {
+export type CompleteThesisDay = DailyEntry & {
+  executionScore: number
+  researchDriveScore: number
   outputScore: number
   balanceScore: number
-} {
-  return entry.isThesisDay && entry.outputScore !== null && entry.balanceScore !== null
+}
+
+export function isCompleteThesisDay(entry: DailyEntry): entry is CompleteThesisDay {
+  return (
+    entry.isThesisDay &&
+    entry.executionScore !== null &&
+    entry.researchDriveScore !== null &&
+    entry.outputScore !== null &&
+    entry.balanceScore !== null
+  )
 }
 
 export function dailyTotal(entry: DailyEntry): number | null {
-  if (entry.outputScore === null || entry.balanceScore === null) return null
-  return entry.outputScore + timeQualityScore(entry.effectiveHours, entry.badIdleHours) + entry.balanceScore
+  if (entry.executionScore === null || entry.researchDriveScore === null || entry.balanceScore === null) return null
+  return (
+    entry.executionScore +
+    entry.researchDriveScore +
+    timeQualityScore(entry.effectiveHours, entry.badIdleHours) +
+    entry.balanceScore
+  )
 }
 
 export function lightFromTotal(total: number): Light {
   if (total >= 8) return 'green'
-  if (total <= 4) return 'red'
+  if (total <= 4.5) return 'red'
   return 'yellow'
 }
 
@@ -59,10 +75,11 @@ function emptySummary(targetWeeklyHours: number): WeeklySummary {
     light: 'neutral',
     average: null,
     rawAverage: null,
-    penalized: false,
+    completionRatio: null,
     thesisDaysCount: 0,
     averageBalance: null,
     averageOutput: null,
+    averageResearch: null,
     stuckOutputCount: 0,
     scheduledHours: 0,
     effectiveHours: 0,
@@ -87,17 +104,19 @@ export function summarizeWeek(
   const rawAverage = round1FromSum(totalSum, thesis.length)
   const balanceSum = thesis.reduce((sum, entry) => sum + entry.balanceScore, 0)
   const outputSum = thesis.reduce((sum, entry) => sum + entry.outputScore, 0)
+  const researchSum = thesis.reduce((sum, entry) => sum + entry.researchDriveScore, 0)
   const averageBalance = round1FromSum(balanceSum, thesis.length)
   const averageOutputRaw = outputSum / thesis.length
+  const averageResearchRaw = researchSum / thesis.length
   const scheduled = thesis.reduce((sum, entry) => sum + scheduledHours(entry), 0)
   const effective = thesis.reduce((sum, entry) => sum + entry.effectiveHours, 0)
   const quality = thesis.reduce((sum, entry) => sum + entry.qualityIdleHours, 0)
   const bad = thesis.reduce((sum, entry) => sum + entry.badIdleHours, 0)
   const schedulingCompletionPct = targetWeeklyHours > 0 ? (scheduled / targetWeeklyHours) * 100 : 0
-  const penalized = thesis.length >= 2 && schedulingCompletionPct < 75
-  const average = Math.max(0, Math.round((rawAverage - (penalized ? 0.5 : 0)) * 10) / 10)
+  const completionRatio = Math.min(1, scheduled / Math.max(1, targetWeeklyHours))
+  const average = Math.round(rawAverage * (0.4 + 0.6 * completionRatio) * 10) / 10
   const mix = weightedMix(thesis.map((entry) => ({ mix: entry.workMix, weight: entry.effectiveHours })))
-  const stuckOutputCount = thesis.filter((entry) => entry.outputScore === 0).length
+  const stuckOutputCount = thesis.filter((entry) => entry.executionScore === 0).length
   const flags: RedFlag[] = []
 
   if (schedulingCompletionPct >= 100 && averageOutputRaw < 2) {
@@ -118,20 +137,24 @@ export function summarizeWeek(
   if (thesis.filter((entry) => entry.sleepHours < 6).length >= 3) {
     flags.push({ id: 'sleep', message: FLAG_MESSAGES.sleep })
   }
+  if (thesis.length >= 3 && averageResearchRaw <= 0.25) {
+    flags.push({ id: 'tunnel', message: FLAG_MESSAGES.tunnel })
+  }
 
   let light: Light
-  if (average < 5 || flags.length > 0) light = 'red'
-  else if (average >= 7.5 && schedulingCompletionPct >= 80 && flags.length === 0) light = 'green'
+  if (average < 5 || completionRatio < 0.5) light = 'red'
+  else if (average >= 7.5 && completionRatio >= 0.85) light = 'green'
   else light = 'yellow'
 
   return {
     light,
     average,
     rawAverage,
-    penalized,
+    completionRatio,
     thesisDaysCount: thesis.length,
     averageBalance,
     averageOutput: round1FromSum(outputSum, thesis.length),
+    averageResearch: round1FromSum(researchSum, thesis.length),
     stuckOutputCount,
     scheduledHours: scheduled,
     effectiveHours: effective,
@@ -192,9 +215,11 @@ export function hoursFromLegacyFocus(focusScore: number): {
 
 export interface WorkoutHypothesis {
   workoutOutput: number | null
+  workoutResearch: number | null
   workoutQuality: number | null
   workoutCount: number
   restOutput: number | null
+  restResearch: number | null
   restQuality: number | null
   restCount: number
 }
@@ -207,9 +232,11 @@ export function workoutHypothesis(entries: DailyEntry[]): WorkoutHypothesis {
     list.length === 0 ? null : round1FromSum(list.reduce((sum, entry) => sum + pick(entry), 0), list.length)
   return {
     workoutOutput: average(workout, (entry) => entry.outputScore),
+    workoutResearch: average(workout, (entry) => entry.researchDriveScore),
     workoutQuality: average(workout, (entry) => timeQualityScore(entry.effectiveHours, entry.badIdleHours)),
     workoutCount: workout.length,
     restOutput: average(rest, (entry) => entry.outputScore),
+    restResearch: average(rest, (entry) => entry.researchDriveScore),
     restQuality: average(rest, (entry) => timeQualityScore(entry.effectiveHours, entry.badIdleHours)),
     restCount: rest.length,
   }
@@ -239,6 +266,8 @@ export interface SocialInsight {
   averageQuality: number | null
   averageBadIdle: number | null
   averageOutput: number | null
+  averageExecution: number | null
+  averageResearch: number | null
 }
 
 const LOCATION_ORDER: WorkLocation[] = ['matlam_my_room', 'lab', 'other_room', 'batza', 'home_other']
@@ -264,7 +293,7 @@ export function environmentInsights(entries: DailyEntry[]): {
   return { locations, social, calmest }
 }
 
-function summarizePlace(list: Array<DailyEntry & { outputScore: number; balanceScore: number }>, location: WorkLocation): LocationInsight {
+function summarizePlace(list: CompleteThesisDay[], location: WorkLocation): LocationInsight {
   if (list.length === 0) return { location, count: 0, averageScore: null, cleanRatio: null }
   const ratios = list
     .map((entry) => cleanEfficiencyRatio(entry.effectiveHours, entry.badIdleHours))
@@ -277,8 +306,18 @@ function summarizePlace(list: Array<DailyEntry & { outputScore: number; balanceS
   }
 }
 
-function summarizeCompany(list: Array<DailyEntry & { outputScore: number; balanceScore: number }>, context: SocialContext): SocialInsight {
-  if (list.length === 0) return { context, count: 0, averageQuality: null, averageBadIdle: null, averageOutput: null }
+function summarizeCompany(list: CompleteThesisDay[], context: SocialContext): SocialInsight {
+  if (list.length === 0) {
+    return {
+      context,
+      count: 0,
+      averageQuality: null,
+      averageBadIdle: null,
+      averageOutput: null,
+      averageExecution: null,
+      averageResearch: null,
+    }
+  }
   return {
     context,
     count: list.length,
@@ -288,6 +327,8 @@ function summarizeCompany(list: Array<DailyEntry & { outputScore: number; balanc
     ),
     averageBadIdle: round1FromSum(list.reduce((sum, entry) => sum + entry.badIdleHours, 0), list.length),
     averageOutput: round1FromSum(list.reduce((sum, entry) => sum + entry.outputScore, 0), list.length),
+    averageExecution: round1FromSum(list.reduce((sum, entry) => sum + entry.executionScore, 0), list.length),
+    averageResearch: round1FromSum(list.reduce((sum, entry) => sum + entry.researchDriveScore, 0), list.length),
   }
 }
 
@@ -314,7 +355,7 @@ export function sleepInsights(entries: DailyEntry[]): SleepInsight[] {
   return SLEEP_ORDER.map((bracket) => summarizeSleep(thesis.filter((entry) => sleepBracket(entry.sleepHours) === bracket), bracket))
 }
 
-function summarizeSleep(list: Array<DailyEntry & { outputScore: number; balanceScore: number }>, bracket: SleepBracket): SleepInsight {
+function summarizeSleep(list: CompleteThesisDay[], bracket: SleepBracket): SleepInsight {
   if (list.length === 0) return { bracket, count: 0, averageScore: null, averageEffective: null, averageBadIdle: null }
   return {
     bracket,

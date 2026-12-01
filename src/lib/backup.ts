@@ -13,6 +13,8 @@ const HEADERS = [
   'research',
   'maintenance',
   'dailyGoal',
+  'executionScore',
+  'researchDriveScore',
   'outputScore',
   'focusScore',
   'effectiveHours',
@@ -77,6 +79,8 @@ export function toCsv(state: PersistedState): string {
         research: entry.workMix.research,
         maintenance: entry.workMix.maintenance,
         dailyGoal: entry.dailyGoal,
+        executionScore: entry.executionScore,
+        researchDriveScore: entry.researchDriveScore,
         outputScore: entry.outputScore,
         effectiveHours: entry.effectiveHours,
         qualityIdleHours: entry.qualityIdleHours,
@@ -112,7 +116,7 @@ export function toCsv(state: PersistedState): string {
 export function toJson(state: PersistedState): string {
   return JSON.stringify(
     {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       entries: state.entries,
       weeks: state.weeks,
@@ -232,7 +236,9 @@ function parseCsvBackup(text: string): BackupResult {
             }
           : undefined,
         dailyGoal: pick(cells, 'dailyGoal'),
-        outputScore: parseScore(pick(cells, 'outputScore')),
+        executionScore: parseNumber(pick(cells, 'executionScore')),
+        researchDriveScore: parseNumber(pick(cells, 'researchDriveScore')),
+        outputScore: parseNumber(pick(cells, 'outputScore')),
         focusScore: parseScore(pick(cells, 'focusScore')),
         effectiveHours: parseNumber(pick(cells, 'effectiveHours')),
         qualityIdleHours: parseNumber(pick(cells, 'qualityIdleHours')),
@@ -261,7 +267,8 @@ function parseCsvBackup(text: string): BackupResult {
     }
   }
 
-  const state = sanitizeState({ version: 2, entries, weeks })
+  const legacyScores = !index.has('executionScore') && !index.has('researchDriveScore')
+  const state = sanitizeState({ version: legacyScores ? 2 : 3, entries, weeks })
   if (!state) return { ok: false, error: 'לא הצלחנו לקרוא את נתוני ה־CSV.' }
   return { ok: true, state }
 }
