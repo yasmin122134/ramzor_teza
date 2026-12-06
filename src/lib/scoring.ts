@@ -101,7 +101,8 @@ export function summarizeWeek(
   if (thesis.length === 0) return emptySummary(targetWeeklyHours)
 
   const totalSum = thesis.reduce((sum, entry) => sum + (dailyTotal(entry) ?? 0), 0)
-  const rawAverage = round1FromSum(totalSum, thesis.length)
+  const rawDailyAverage = totalSum / thesis.length
+  const rawAverage = Number(rawDailyAverage.toFixed(1))
   const balanceSum = thesis.reduce((sum, entry) => sum + entry.balanceScore, 0)
   const outputSum = thesis.reduce((sum, entry) => sum + entry.outputScore, 0)
   const researchSum = thesis.reduce((sum, entry) => sum + entry.researchDriveScore, 0)
@@ -114,7 +115,7 @@ export function summarizeWeek(
   const bad = thesis.reduce((sum, entry) => sum + entry.badIdleHours, 0)
   const schedulingCompletionPct = targetWeeklyHours > 0 ? (scheduled / targetWeeklyHours) * 100 : 0
   const completionRatio = Math.min(1, scheduled / Math.max(1, targetWeeklyHours))
-  const average = Math.round(rawAverage * (0.4 + 0.6 * completionRatio) * 10) / 10
+  const average = Number((rawDailyAverage * (0.4 + 0.6 * completionRatio)).toFixed(1))
   const mix = weightedMix(thesis.map((entry) => ({ mix: entry.workMix, weight: entry.effectiveHours })))
   const stuckOutputCount = thesis.filter((entry) => entry.executionScore === 0).length
   const flags: RedFlag[] = []
@@ -142,8 +143,8 @@ export function summarizeWeek(
   }
 
   let light: Light
-  if (average < 6) light = 'red'
-  else if (average >= 8) light = 'green'
+  if (average < 5 || completionRatio < 0.5 || flags.length > 0) light = 'red'
+  else if (average >= 7.5 && completionRatio >= 0.85) light = 'green'
   else light = 'yellow'
 
   return {

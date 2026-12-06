@@ -102,26 +102,29 @@ export function WeekView({
                   <span className="text-base font-medium text-stone-400"> / 10</span>
                 </span>
               </p>
-              {summary.rawAverage !== null ? (
-                <p className="mt-1 text-sm text-stone-600">
-                  ממוצע איכות יומי <bdi dir="ltr">{formatScore(summary.rawAverage)} / 10</bdi>
-                </p>
-              ) : null}
               <p className="mt-1 text-sm text-stone-600">{thesisDayLabel(summary.thesisDaysCount)}</p>
             </div>
             <TrafficBadge light={summary.light} />
           </div>
 
-          <div className="mt-4">
-            <div className="flex items-end justify-between gap-3">
-              <p className="text-sm text-stone-500">שובצו בפועל / יעד שבועי</p>
+          <div className="mt-4 space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-stone-500">ממוצע איכות יומי</p>
+              <p className="text-sm font-semibold text-ink">
+                <bdi dir="ltr">{summary.rawAverage === null ? '—' : `${formatScore(summary.rawAverage)} / 10`}</bdi>
+              </p>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-stone-500">עמידה ביעד שעות</p>
               <p className="text-sm font-semibold text-ink">
                 <bdi dir="ltr">
                   {formatHours(summary.scheduledHours)} / {formatHours(summary.targetWeeklyHours)}
-                </bdi>{' '}
-                שעות
+                  {completion === null ? '' : ` · ${formatPercent(completion)}%`}
+                </bdi>
               </p>
             </div>
+          </div>
+          <div className="mt-2">
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-stone-100">
               <div
                 className={cn(
@@ -539,6 +542,11 @@ function WeekComments({ weekId }: { weekId: string }) {
       {error ? <p className="mt-2 text-sm leading-6 text-rose-800">{error}</p> : null}
     </section>
   )
+}
+
+function formatPercent(value: number): string {
+  const rounded = Math.round(value * 10) / 10
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
 function formatCommentDate(iso: string): string {

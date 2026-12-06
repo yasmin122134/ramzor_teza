@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { FLAG_MESSAGES } from '../lib/scoring.ts'
 import { LIGHT_TONE } from './TrafficLight.tsx'
@@ -16,65 +15,43 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       </button>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">הציון היומי</h3>
+        <h3 className="text-base font-semibold text-ink">איך מחושב הציון היומי?</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          ביצוע + דרייב מחקרי + איכות זמן + איזון. הטווח הוא <bdi dir="ltr">0–10</bdi>. יום בלי ביצוע, בלי דרייב או בלי
-          איזון נשמר, ועדיין בלי ציון.
+          הציון היומי הוא בין <bdi dir="ltr">0</bdi> ל־<bdi dir="ltr">10</bdi>. הוא מורכב מארבעה חלקים. יום שנשמר בבוקר, בלי ביצוע, דרייב או איזון, מחכה לסיכום ועדיין בלי ציון.
         </p>
         <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
           <li>
-            <span className="font-medium text-ink">ביצוע היעד היומי, </span>
-            <bdi dir="ltr">0–3</bdi>
+            <span className="font-medium text-ink">ביצוע היעד היומי, עד </span>
+            <bdi dir="ltr">3</bdi>
             <span>
               {' '}
-              נקודות. זה 75% ממשקל התפוקה, ומוודא שהמשימות שהוגדרו מתקדמות בפועל. 0 לא זז או נתקעתי, 1 התקדמות חלקית, 2
-              התקדמות משמעותית, 3 היעד הושלם.
+              נקודות. זה רוב ניקוד התפוקה. הוא בודק שהמשימה שהגדרת להיום באמת התקדמה: 0 לא זז, 1 התקדמות חלקית, 2 התקדמות משמעותית, 3 היעד הושלם.
             </span>
           </li>
           <li>
-            <span className="font-medium text-ink">דרייב מחקרי והרחבת אופקים, </span>
-            <bdi dir="ltr">0–1</bdi>
+            <span className="font-medium text-ink">דרייב מחקרי והרחבת אופקים, עד </span>
+            <bdi dir="ltr">1</bdi>
             <span>
               {' '}
-              נקודות. זה 25% ממשקל התפוקה. 0 ביצוע טכני צר, 0.5 שאלות מעבר למשימה, 1 העמקה בלמה וחיבור לתמונה הרחבה. החלק
-              הזה מונע ראיית מנהרה.
+              נקודה. תוספת על סקרנות: 0 רק המשימות שעל השולחן, 0.5 שאלות מעבר לרשימה, 1 הבנה של הלמה ושל התמונה הרחבה.
             </span>
           </li>
           <li>
-            <span className="font-medium text-ink">איכות השעות, </span>
-            <bdi dir="ltr">0–4</bdi>
+            <span className="font-medium text-ink">איכות השעות, עד </span>
+            <bdi dir="ltr">4</bdi>
             <span>
               {' '}
-              נקודות. מחושבת אוטומטית מהיחס בין זמן אפקטיבי לזמן נבז לא טוב, עם תקרה של 3.5 שעות נקיות ומעלה כדי לא לעודד
-              ניפוח שעות.
+              נקודות. מחושבת לבד מהיחס בין זמן אפקטיבי לזמן נבז לא טוב. יום קצר וממוקד של 3.5 שעות נקיות ומעלה, כשהן לפחות 85% מהאפקטיבי ומהנבז הלא טוב יחד, מקבל את כל 4 הנקודות. אין בונוס על מריחת שעות מול המסך.
             </span>
           </li>
           <li>
-            <span className="font-medium text-ink">קיימות ואיזון, </span>
-            <bdi dir="ltr">0–2</bdi>
-            <span>. שילוב של אימון, התאוששות ויום בלי להישאר מרוחים מול המסך, כדי למנוע שחיקה.</span>
+            <span className="font-medium text-ink">קיימות ואיזון, עד </span>
+            <bdi dir="ltr">2</bdi>
+            <span>
+              {' '}
+              נקודות. 0 יום מרוח מול המסך, 1 הפסקה או התרעננות, 2 אימון. זה שומר על קצב שאפשר להחזיק לאורך הסמסטר. שעות השינה לא נכנסות לכאן.
+            </span>
           </li>
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">איכות הזמן</h3>
-        <ul className="mt-3 space-y-2 text-sm leading-6 text-stone-700">
-          <ScoreRow points="0">אין שעות אפקטיביות.</ScoreRow>
-          <ScoreRow points="1">
-            יש קצת זמן אפקטיבי, ופחות מ־<bdi dir="ltr">1.5</bdi> שעות.
-          </ScoreRow>
-          <ScoreRow points="2">
-            לפחות <bdi dir="ltr">1.5</bdi> שעות אפקטיביות.
-          </ScoreRow>
-          <ScoreRow points="3">
-            לפחות <bdi dir="ltr">2.5</bdi> שעות אפקטיביות, והן לפחות <bdi dir="ltr">70%</bdi> מהאפקטיבי ועוד הנבז הלא
-            טוב.
-          </ScoreRow>
-          <ScoreRow points="4">
-            לפחות <bdi dir="ltr">3.5</bdi> שעות אפקטיביות, והן לפחות <bdi dir="ltr">85%</bdi> מהאפקטיבי ועוד הנבז הלא
-            טוב.
-          </ScoreRow>
         </ul>
       </section>
 
@@ -89,41 +66,64 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">מה לא נכנס לציון</h3>
+        <h3 className="text-base font-semibold text-ink">מה לא משנה את הציון היומי</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          יעד, מיקום וחברה לא מוסיפים ולא מורידים נקודות. גם שעות השינה לא משנות את הציון היומי. שינה קצרה יכולה להדליק דגל שבועי.
-          התמהיל לא משנה את הציון היומי, אבל תמהיל בלי יצירה וכתיבה יכול להדליק דגל.
+          יעד, מיקום וחברה לא מוסיפים ולא מורידים נקודות. גם שעות השינה לא משנות את הציון היומי. שינה קצרה יכולה להדליק נורה אדומה לשבוע. התמהיל לא משנה את הציון היומי, אבל תמהיל בלי יצירה וכתיבה יכול להדליק נורה כזו.
         </p>
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">הציון השבועי</h3>
+        <h3 className="text-base font-semibold text-ink">איך השעות השבועיות משפיעות?</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          קודם מחושב ממוצע איכות יומי, רק מימי תזה עם ביצוע, דרייב ואיזון. אחר כך הוא משוקלל לפי עמידה ביעד השעות:
-        </p>
-        <p className="mt-3 rounded-xl bg-stone-50 px-3 py-3 text-sm leading-6 text-ink">
-          <bdi dir="ltr">ממוצע איכות יומי × (0.4 + 0.6 × אחוז עמידה ביעד)</bdi>
+          אי אפשר לקבל שבוע ירוק מיום אחד מוצלח של שלוש שעות. גם שבוע ארוך ומרוח, בלי תפוקה, לא נצבע בירוק. נכנסים רק ימי תזה שכבר יש להם ציון יומי.
         </p>
         <p className="mt-3 text-sm leading-6 text-stone-700">
-          40% הם ערך בסיס לאיכות העבודה שנעשתה. 60% תלויים בעמידה במסת השעות שתוכננה לשבוע. האחוז חסום ב־
-          <bdi dir="ltr">100%</bdi>, כך ששעות מעבר ליעד לא מוסיפות נקודות.
+          קודם מחשבים את ממוצע האיכות היומי. אחר כך מכפילים אותו במקדם התמדה:
+        </p>
+        <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
+          <li>
+            <span className="font-medium text-ink">40% בסיס קבוע. </span>
+            הם נשארים על איכות העבודה שעשית, גם בשבוע עמוס.
+          </li>
+          <li>
+            <span className="font-medium text-ink">60% לפי עמידה ביעד השעות. </span>
+            ככל שמתקרבים ל־100% מהשעות שתכננת לשבץ, הציון השבועי מתקרב לממוצע היומי המלא. החישוב נעצר ב־100%. שעות מעבר ליעד לא מוסיפות נקודות, כדי לא לעודד שחיקה.
+          </li>
+        </ul>
+        <p className="mt-3 rounded-xl bg-stone-50 px-3 py-3 text-sm leading-6 text-ink">
+          <bdi dir="ltr">ממוצע איכות יומי × (0.4 + 0.6 × אחוז העמידה ביעד)</bdi>
+        </p>
+        <p className="mt-3 text-sm leading-6 text-stone-700">
+          אחוז העמידה הוא סך השעות ששובצו בימי התזה — אפקטיבי, נבז איכותי ונבז לא טוב — חלקי יעד השעות. אם עברת את היעד, האחוז שבנוסחה נשאר 100%.
         </p>
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">צבע השבוע</h3>
-        <p className="mt-2 text-sm leading-6 text-stone-700">שבוע בלי ימי תזה מלאים נשאר אפור: טרם דווח.</p>
+        <h3 className="text-base font-semibold text-ink">מתי מקבלים כל צבע בשבוע?</h3>
+        <p className="mt-2 text-sm leading-6 text-stone-700">שבוע בלי ימי תזה עם ציון נשאר אפור: טרם דווח.</p>
         <ul className="mt-3 space-y-2">
-          <LightRow tone="green" range="ירוק" text="ציון משוקלל 8 ומעלה." />
-          <LightRow tone="yellow" range="צהוב" text="ציון משוקלל מ־6 ועד מתחת ל־8." />
-          <LightRow tone="red" range="אדום" text="ציון משוקלל מתחת ל־6." />
+          <LightRow
+            tone="red"
+            range="אדום"
+            text="ציון משוקלל מתחת ל־5, או פחות מ־50% מיעד השעות, או שנדלקה נורה אדומה. מספיק אחד מאלה."
+          />
+          <LightRow
+            tone="green"
+            range="ירוק"
+            text="ציון משוקלל 7.5 ומעלה, וגם לפחות 85% מיעד השעות, וגם אפס נורות אדומות. שלושת התנאים יחד."
+          />
+          <LightRow
+            tone="yellow"
+            range="צהוב"
+            text="כל השאר. למשל איכות גבוהה עם 50% עד 84% מהשעות, או עמידה בשעות עם איכות בינונית בין 5 ל־7.4."
+          />
         </ul>
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">דגלים על השבוע</h3>
+        <h3 className="text-base font-semibold text-ink">נורות אדומות</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          הדגלים מופיעים על כרטיס השבוע. הם לא משנים את הציון המשוקלל ולא את צבע השבוע.
+          נורה אדומה צובעת את השבוע באדום, גם אם הציון והשעות היו נראים תקינים. אלה הנורות:
         </p>
         <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
           <li>
@@ -157,17 +157,6 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
         </ul>
       </section>
     </div>
-  )
-}
-
-function ScoreRow({ points, children }: { points: string; children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3">
-      <bdi dir="ltr" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-sm font-semibold text-ink">
-        {points}
-      </bdi>
-      <span>{children}</span>
-    </li>
   )
 }
 

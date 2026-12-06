@@ -79,7 +79,7 @@ const sampleSummary = summarizeWeek(sampleList)
 assert(sampleSummary.rawAverage === 6.5, `sample raw ${sampleSummary.rawAverage}`)
 assert(sampleSummary.average === 5, `sample average ${sampleSummary.average}`)
 assert(sampleSummary.completionRatio === 0.625, `sample completion ratio ${sampleSummary.completionRatio}`)
-assert(sampleSummary.light === 'red', `sample light ${sampleSummary.light}`)
+assert(sampleSummary.light === 'yellow', `sample light ${sampleSummary.light}`)
 assert(sampleSummary.flags.length === 0, 'sample week has no flags')
 assert(sampleSummary.scheduledHours === 12.5, `scheduled ${sampleSummary.scheduledHours}`)
 assert(sampleSummary.effectiveHours === 8, `effective ${sampleSummary.effectiveHours}`)
@@ -100,7 +100,9 @@ const green = summarizeWeek(
 assert(green.rawAverage === 9 && green.average === 8.2 && green.completionRatio === 0.85 && green.light === 'green' && green.flags.length === 0, `clean green week ${green.average} ${green.light}`)
 
 const needsHours = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 20 })
-assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'yellow', 'a score of 6.7 stays yellow even under half the target hours')
+assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'red', 'under half the target hours is red')
+const halfTarget = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 18 })
+assert(halfTarget.completionRatio === 0.5 && halfTarget.average === 7 && halfTarget.light === 'yellow', 'exactly half the target hours is not red by itself')
 
 const exactGreen = summarizeWeek(
   [
@@ -110,14 +112,14 @@ const exactGreen = summarizeWeek(
   { targetWeeklyHours: 10 },
 )
 assert(exactGreen.rawAverage === 7.5 && exactGreen.average === 7.1, `weighted 7.5 quality got ${exactGreen.average}`)
-assert(exactGreen.light === 'yellow', 'burnout stays visible and leaves a 7.1 week yellow')
+assert(exactGreen.light === 'red', 'a burnout flag turns the week red')
 assert(exactGreen.flags.some((flag) => flag.message === FLAG_MESSAGES.burnout), 'burnout flag text')
 
 const yellowFloor = summarizeWeek(
   [day({ date: '2026-11-22', outputScore: 2, effectiveHours: 2, qualityIdleHours: 0.5, badIdleHours: 0.5, balanceScore: 1 })],
   { targetWeeklyHours: 3 },
 )
-assert(yellowFloor.rawAverage === 5 && yellowFloor.average === 5 && yellowFloor.completionRatio === 1 && yellowFloor.light === 'red', 'a score of 5 is red')
+assert(yellowFloor.rawAverage === 5 && yellowFloor.average === 5 && yellowFloor.completionRatio === 1 && yellowFloor.light === 'yellow', 'a score of 5 with full hours and no flags is yellow')
 
 const low = summarizeWeek(
   [
@@ -143,7 +145,7 @@ const fullTarget = summarizeWeek(
   ],
   { targetWeeklyHours: 20 },
 )
-assert(fullTarget.schedulingCompletionPct === 75 && fullTarget.completionRatio === 0.75 && fullTarget.average === 8.5 && fullTarget.light === 'green', 'a score of 8.5 is green')
+assert(fullTarget.schedulingCompletionPct === 75 && fullTarget.completionRatio === 0.75 && fullTarget.average === 8.5 && fullTarget.light === 'yellow', '75% of target hours stays yellow')
 
 const passive = summarizeWeek(
   [
@@ -153,7 +155,7 @@ const passive = summarizeWeek(
   ],
   { targetWeeklyHours: 10 },
 )
-assert(passive.average === 10 && passive.light === 'green', 'a flag leaves a 10 week green')
+assert(passive.average === 10 && passive.light === 'red', 'a passive flag turns a 10 week red')
 assert(passive.flags[0]?.message === FLAG_MESSAGES.passive, 'passive flag text')
 
 const justEnoughMaking = summarizeWeek(
@@ -189,7 +191,7 @@ const padding = summarizeWeek(
 )
 assert(padding.schedulingCompletionPct === 100, `padding completion ${padding.schedulingCompletionPct}`)
 assert(padding.flags.some((flag) => flag.message === FLAG_MESSAGES.padding), 'padding flag text')
-assert(padding.average === 5 && padding.light === 'red', 'padding stays visible and a score of 5 is red')
+assert(padding.average === 5 && padding.light === 'red', 'a padding flag turns a score of 5 red')
 
 const enoughOutput = summarizeWeek(
   [
@@ -221,7 +223,7 @@ const tunnel = summarizeWeek(
   { targetWeeklyHours: 10 },
 )
 assert(tunnel.averageResearch === 0 && tunnel.flags.some((flag) => flag.message === FLAG_MESSAGES.tunnel), 'tunnel flag text')
-assert(tunnel.average === 9 && tunnel.light === 'green', 'tunnel vision stays visible and leaves a 9 week green')
+assert(tunnel.average === 9 && tunnel.light === 'red', 'tunnel vision turns a 9 week red')
 const curious = summarizeWeek(
   [
     day({ date: '2026-11-22', executionScore: 3, researchDriveScore: 0.5, outputScore: 3.5 }),
@@ -467,7 +469,7 @@ const shortWeek = ['2026-11-22', '2026-11-23', '2026-11-24'].map((date) =>
 )
 const debt = summarizeWeek(shortWeek)
 assert(debt.flags.some((flag) => flag.message === FLAG_MESSAGES.sleep), 'three short nights raise sleep debt')
-assert(debt.light === 'green' && debt.average === 10, 'sleep debt stays visible and leaves a 10 week green')
+assert(debt.light === 'red' && debt.average === 10, 'sleep debt turns a 10 week red')
 const twoShort = summarizeWeek(shortWeek.slice(0, 2), { targetWeeklyHours: 16 })
 assert(!twoShort.flags.some((flag) => flag.id === 'sleep') && twoShort.light === 'green', 'two short nights stay under the flag')
 const withRestDay = summarizeWeek([
