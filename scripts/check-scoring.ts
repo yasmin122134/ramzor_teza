@@ -112,7 +112,7 @@ const exactGreen = summarizeWeek(
   { targetWeeklyHours: 10 },
 )
 assert(exactGreen.rawAverage === 7.5 && exactGreen.average === 7.1, `weighted 7.5 quality got ${exactGreen.average}`)
-assert(exactGreen.light === 'red', 'a burnout flag turns the week red')
+assert(exactGreen.light === 'yellow', 'a burnout flag stays visible and leaves a 7.1 week yellow')
 assert(exactGreen.flags.some((flag) => flag.message === FLAG_MESSAGES.burnout), 'burnout flag text')
 
 const yellowFloor = summarizeWeek(
@@ -155,7 +155,7 @@ const passive = summarizeWeek(
   ],
   { targetWeeklyHours: 10 },
 )
-assert(passive.average === 10 && passive.light === 'red', 'a passive flag turns a 10 week red')
+assert(passive.average === 10 && passive.light === 'green' && passive.flags.length > 0, 'a passive flag leaves a 10 week green')
 assert(passive.flags[0]?.message === FLAG_MESSAGES.passive, 'passive flag text')
 
 const justEnoughMaking = summarizeWeek(
@@ -191,7 +191,7 @@ const padding = summarizeWeek(
 )
 assert(padding.schedulingCompletionPct === 100, `padding completion ${padding.schedulingCompletionPct}`)
 assert(padding.flags.some((flag) => flag.message === FLAG_MESSAGES.padding), 'padding flag text')
-assert(padding.average === 5 && padding.light === 'red', 'a padding flag turns a score of 5 red')
+assert(padding.average === 5 && padding.light === 'yellow' && padding.flags.length > 0, 'a padding flag leaves a score of 5 yellow')
 
 const enoughOutput = summarizeWeek(
   [
@@ -212,7 +212,7 @@ const bottleneck = summarizeWeek(
 )
 assert(bottleneck.stuckOutputCount === 2, 'non-thesis zero does not count')
 assert(bottleneck.flags.some((flag) => flag.message === FLAG_MESSAGES.bottleneck), 'bottleneck flag text')
-assert(bottleneck.average === 5.6 && bottleneck.light === 'red', 'bottleneck stays visible and a score of 5.6 is red')
+assert(bottleneck.average === 5.6 && bottleneck.light === 'yellow' && bottleneck.flags.length > 0, 'a bottleneck flag leaves a 5.6 week yellow')
 
 const tunnel = summarizeWeek(
   [
@@ -223,7 +223,7 @@ const tunnel = summarizeWeek(
   { targetWeeklyHours: 10 },
 )
 assert(tunnel.averageResearch === 0 && tunnel.flags.some((flag) => flag.message === FLAG_MESSAGES.tunnel), 'tunnel flag text')
-assert(tunnel.average === 9 && tunnel.light === 'red', 'tunnel vision turns a 9 week red')
+assert(tunnel.average === 9 && tunnel.light === 'green' && tunnel.flags.length > 0, 'tunnel vision stays visible and leaves a 9 week green')
 const curious = summarizeWeek(
   [
     day({ date: '2026-11-22', executionScore: 3, researchDriveScore: 0.5, outputScore: 3.5 }),
@@ -469,7 +469,7 @@ const shortWeek = ['2026-11-22', '2026-11-23', '2026-11-24'].map((date) =>
 )
 const debt = summarizeWeek(shortWeek)
 assert(debt.flags.some((flag) => flag.message === FLAG_MESSAGES.sleep), 'three short nights raise sleep debt')
-assert(debt.light === 'red' && debt.average === 10, 'sleep debt turns a 10 week red')
+assert(debt.light === 'green' && debt.average === 10 && debt.flags.length > 0, 'sleep debt stays visible and leaves a 10 week green')
 const twoShort = summarizeWeek(shortWeek.slice(0, 2), { targetWeeklyHours: 16 })
 assert(!twoShort.flags.some((flag) => flag.id === 'sleep') && twoShort.light === 'green', 'two short nights stay under the flag')
 const withRestDay = summarizeWeek([

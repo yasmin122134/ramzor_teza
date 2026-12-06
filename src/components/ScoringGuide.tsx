@@ -68,7 +68,7 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
         <h3 className="text-base font-semibold text-ink">מה לא משנה את הציון היומי</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          יעד, מיקום וחברה לא מוסיפים ולא מורידים נקודות. גם שעות השינה לא משנות את הציון היומי. שינה קצרה יכולה להדליק נורה אדומה לשבוע. התמהיל לא משנה את הציון היומי, אבל תמהיל בלי יצירה וכתיבה יכול להדליק נורה כזו.
+          יעד, מיקום וחברה לא מוסיפים ולא מורידים נקודות. גם שעות השינה לא משנות את הציון היומי. שינה קצרה יכולה להציג דגל על השבוע, בלי לשנות את הצבע. התמהיל לא משנה את הציון היומי, אבל תמהיל בלי יצירה וכתיבה יכול להציג דגל כזה.
         </p>
       </section>
 
@@ -105,12 +105,12 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
           <LightRow
             tone="red"
             range="אדום"
-            text="ציון משוקלל מתחת ל־5, או פחות מ־50% מיעד השעות, או שנדלקה נורה אדומה. מספיק אחד מאלה."
+            text="ציון משוקלל מתחת ל־5, או פחות מ־50% מיעד השעות."
           />
           <LightRow
             tone="green"
             range="ירוק"
-            text="ציון משוקלל 7.5 ומעלה, וגם לפחות 85% מיעד השעות, וגם אפס נורות אדומות. שלושת התנאים יחד."
+            text="ציון משוקלל 7.5 ומעלה, וגם לפחות 85% מיעד השעות."
           />
           <LightRow
             tone="yellow"
@@ -121,9 +121,9 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-base font-semibold text-ink">נורות אדומות</h3>
+        <h3 className="text-base font-semibold text-ink">דגלים על השבוע</h3>
         <p className="mt-2 text-sm leading-6 text-stone-700">
-          נורה אדומה צובעת את השבוע באדום, גם אם הציון והשעות היו נראים תקינים. אלה הנורות:
+          הדגלים מופיעים על כרטיס השבוע. הם לא משנים את הציון המשוקלל ולא את צבע השבוע.
         </p>
         <ul className="mt-3 space-y-3 text-sm leading-6 text-stone-700">
           <li>

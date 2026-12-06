@@ -143,7 +143,7 @@ export function summarizeWeek(
   }
 
   let light: Light
-  if (average < 5 || completionRatio < 0.5 || flags.length > 0) light = 'red'
+  if (average < 5 || completionRatio < 0.5) light = 'red'
   else if (average >= 7.5 && completionRatio >= 0.85) light = 'green'
   else light = 'yellow'
 
