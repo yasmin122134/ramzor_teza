@@ -106,8 +106,8 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
         <ul className="mt-3 space-y-2">
           <LightRow
             tone="red"
-            range="< 50%"
-            text="אדום: פחות מ־50% מיעד השעות, או ציון משוקלל מתחת ל־5."
+            range="< 70%"
+            text="אדום: פחות מ־70% מיעד השעות, או ציון משוקלל מתחת ל־5."
           />
           <LightRow
             tone="green"
@@ -116,8 +116,8 @@ export function ScoringGuide({ onBack }: { onBack: () => void }) {
           />
           <LightRow
             tone="yellow"
-            range="50%–<85%"
-            text="צהוב: מ־50% ועד מתחת ל־85% מהשעות, או לפחות 85% כשהציון מ־5 ועד מתחת ל־7.5."
+            range="70%–<85%"
+            text="צהוב: מ־70% ועד מתחת ל־85% מהשעות, או לפחות 85% כשהציון מ־5 ועד מתחת ל־7.5."
           />
         </ul>
       </section>

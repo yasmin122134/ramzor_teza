@@ -129,7 +129,7 @@ export function WeekView({
               <div
                 className={cn(
                   'h-full rounded-full',
-                  completion === null ? 'bg-stone-200' : completion >= 85 ? 'bg-teal-600' : completion >= 50 ? 'bg-amber-400' : 'bg-rose-500',
+                  completion === null ? 'bg-stone-200' : completion >= 85 ? 'bg-teal-600' : completion >= 70 ? 'bg-amber-400' : 'bg-rose-500',
                 )}
                 style={{ width: `${completion === null ? 0 : Math.min(100, completion)}%` }}
               />

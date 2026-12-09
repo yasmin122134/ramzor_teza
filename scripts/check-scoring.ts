@@ -79,7 +79,7 @@ const sampleSummary = summarizeWeek(sampleList)
 assert(sampleSummary.rawAverage === 6.5, `sample raw ${sampleSummary.rawAverage}`)
 assert(sampleSummary.average === 5, `sample average ${sampleSummary.average}`)
 assert(sampleSummary.completionRatio === 0.625, `sample completion ratio ${sampleSummary.completionRatio}`)
-assert(sampleSummary.light === 'yellow', `sample light ${sampleSummary.light}`)
+assert(sampleSummary.light === 'red', `sample light ${sampleSummary.light}`)
 assert(sampleSummary.flags.length === 0, 'sample week has no flags')
 assert(sampleSummary.scheduledHours === 12.5, `scheduled ${sampleSummary.scheduledHours}`)
 assert(sampleSummary.effectiveHours === 8, `effective ${sampleSummary.effectiveHours}`)
@@ -100,9 +100,14 @@ const green = summarizeWeek(
 assert(green.rawAverage === 9 && green.average === 8.2 && green.completionRatio === 0.85 && green.light === 'green' && green.flags.length === 0, `clean green week ${green.average} ${green.light}`)
 
 const needsHours = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 20 })
-assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'red', 'under half the target hours is red')
+assert(needsHours.rawAverage === 10 && needsHours.average === 6.7 && needsHours.completionRatio === 0.45 && needsHours.light === 'red', 'under 70% of the target hours is red')
 const halfTarget = summarizeWeek([day({ date: '2026-11-22' }), day({ date: '2026-11-23' })], { targetWeeklyHours: 18 })
-assert(halfTarget.completionRatio === 0.5 && halfTarget.average === 7 && halfTarget.light === 'yellow', 'exactly half the target hours is not red by itself')
+assert(halfTarget.completionRatio === 0.5 && halfTarget.average === 7 && halfTarget.light === 'red', 'half the target hours is below the 70% yellow floor')
+const seventy = summarizeWeek(
+  [day({ date: '2026-11-22', effectiveHours: 6, qualityIdleHours: 0.5, badIdleHours: 0.5 })],
+  { targetWeeklyHours: 10 },
+)
+assert(seventy.completionRatio === 0.7 && seventy.light === 'yellow', 'exactly 70% of the target hours can be yellow')
 
 const exactGreen = summarizeWeek(
   [
